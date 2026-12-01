@@ -81,8 +81,8 @@ document.getElementById('lensUploadGuide').addEventListener('click',()=>{window.
    });
  }
  function productIdFrom(raw){
-   try{const u=new URL(raw);if(!/(^|\\.)aliexpress\\.(com|us|ru|com\\.tr)$/.test(u.hostname))return null;
-     const m=u.pathname.match(/(?:\\/item\\/|\\/i\\/)(\\d+)(?:\\.html)?/)||u.search.match(/[?&](?:productId|itemId|product_id)=(\\d+)/);return m?{id:m[1],url:u.href}:null;
+   try{const u=new URL(raw);if(!/(^|\.)aliexpress\.(com|us|ru|com\.tr)$/.test(u.hostname))return null;
+     const m=u.pathname.match(/(?:\/item\/|\/i\/)(\d+)(?:\.html)?/)||u.search.match(/[?&](?:productId|itemId|product_id)=(\d+)/);return m?{id:m[1],url:u.href}:null;
    }catch(e){return null;}
  }
  input.addEventListener('change',()=>{
