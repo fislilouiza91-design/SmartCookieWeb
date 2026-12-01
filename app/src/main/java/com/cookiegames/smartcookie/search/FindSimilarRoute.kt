@@ -1,0 +1,97 @@
+package com.cookiegames.smartcookie.search
+
+import android.net.Uri
+import org.json.JSONObject
+
+/**
+ * Builds the AliExpress SKU-level "Find Similar" route.
+ *
+ * This is the route discovered in AliExpress' moduleaisku implementation.
+ * It opens the similar-results page; it does not implement the results API.
+ */
+data class FindSimilarRoute(
+    val skuId: String?,
+    val skuStock: Int?,
+    val previewImgUrl: String?,
+    val defaultImageUrl: String?,
+    val sourceType: String? = null,
+    val recommendParam4SoldOut: Map<String, String> = emptyMap(),
+    val recommendParam4PurchaseLimitation: Map<String, String> = emptyMap()
+) {
+    val imageUrl: String?
+        get() = previewImgUrl?.takeIf { it.isNotBlank() }
+            ?: defaultImageUrl?.takeIf { it.isNotBlank() }
+
+    val isSoldOut: Boolean
+        get() = (skuStock ?: 0) < 1
+
+    val osf: String
+        get() = if (isSoldOut) "app_pdp_sold_out" else "app_pdp_buy_limit"
+
+    /** Parameters the AliExpress dialog passes to its navigation Bundle. */
+    fun navigationParams(): Map<String, String> =
+        if (isSoldOut) recommendParam4SoldOut else recommendParam4PurchaseLimitation
+
+    /**
+     * Exact page route observed in t70.c.c().
+     * Uri.Builder safely encodes image URLs and other query values.
+     */
+    fun toUrl(): String {
+        val builder = Uri.parse(BASE_URL).buildUpon()
+            .appendQueryParameter("isSimilarPage", "true")
+            .appendQueryParameter("subScenario", "skuOutOfStock")
+        skuId?.takeIf { it.isNotBlank() }?.let {
+            builder.appendQueryParameter("skuId", it)
+        }
+        builder.appendQueryParameter("osf", osf)
+        imageUrl?.let { builder.appendQueryParameter("image", it) }
+        sourceType?.takeIf { it.isNotBlank() }?.let {
+            builder.appendQueryParameter("sourceType", it)
+        }
+        return builder.build().toString()
+    }
+
+    companion object {
+        const val BASE_URL = "https://m.aliexpress.com/imagesearch/similarpop.html"
+
+        /**
+         * Reads the same product-detail JSON fields used by AliExpress:
+         * selectSkuPriceCo.{skuId,skuStock,previewImgUrl},
+         * defaultImageUrl and recommendInfo.
+         */
+        fun fromProductDetail(
+            detail: JSONObject?,
+            sourceType: String? = null,
+            fallbackImageUrl: String? = null
+        ): FindSimilarRoute {
+            val sku = detail?.optJSONObject("selectSkuPriceCo")
+            val recommend = detail?.optJSONObject("recommendInfo")
+            return FindSimilarRoute(
+                skuId = sku?.optString("skuId")?.takeIf { it.isNotBlank() && it != "null" },
+                skuStock = sku?.takeIf { it.has("skuStock") }?.optInt("skuStock"),
+                previewImgUrl = sku?.optString("previewImgUrl")
+                    ?.takeIf { it.isNotBlank() && it != "null" } ?: fallbackImageUrl,
+                defaultImageUrl = detail?.optString("defaultImageUrl")
+                    ?.takeIf { it.isNotBlank() && it != "null" },
+                sourceType = sourceType,
+                recommendParam4SoldOut = recommend?.optJSONObject("recommendParam4SoldOut").toStringMap(),
+                recommendParam4PurchaseLimitation = recommend
+                    ?.optJSONObject("recommendParam4PurchaseLimitation").toStringMap()
+            )
+        }
+
+        private fun JSONObject?.toStringMap(): Map<String, String> {
+            if (this == null) return emptyMap()
+            val result = LinkedHashMap<String, String>()
+            val keys = keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = opt(key)
+                if (value != null && value != JSONObject.NULL) {
+                    result[key] = value.toString()
+                }
+            }
+            return result
+        }
+    }
+}
