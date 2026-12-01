@@ -29,6 +29,15 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
+    signingConfigs {
+        stableRelease {
+            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "")
+            storePassword System.getenv("KEYSTORE_PASSWORD")
+            keyAlias System.getenv("KEY_ALIAS")
+            keyPassword System.getenv("KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         debug {
             multiDexEnabled true
@@ -39,8 +48,9 @@ android {
         }
 
         release {
+            signingConfig signingConfigs.stableRelease
             multiDexEnabled false
-            minifyEnabled true
+            minifyEnabled false
             shrinkResources false
             proguardFiles 'proguard-project.txt'
             testCoverageEnabled false
