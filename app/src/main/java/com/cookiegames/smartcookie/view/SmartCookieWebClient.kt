@@ -322,6 +322,12 @@ class SmartCookieWebClient(
     }
 
     override fun onPageFinished(view: WebView, url: String) {
+        // AliExpress Find Similar uses the currently selected SKU image.
+        // Inject only on AliExpress product detail pages.
+        if (isAliExpressProductPage(url) && userPreferences.javaScriptEnabled) {
+            view.evaluateJavascript(FIND_SIMILAR_SCRIPT, null)
+        }
+
         if(url.contains(BuildConfig.APPLICATION_ID + "/files/homepage.html")  || url.contains(BuildConfig.APPLICATION_ID + "/files/incognito.html")) {
             val preferenceArray = arrayListOf(userPreferences.link1, userPreferences.link2, userPreferences.link3, userPreferences.link4)
             for(i in 1..4){
@@ -971,9 +977,167 @@ class SmartCookieWebClient(
         return errorCodeMessageCodes
     }
 
+    private fun isAliExpressProductPage(rawUrl: String): Boolean {
+        return try {
+            val uri = Uri.parse(rawUrl)
+            val host = uri.host?.toLowerCase(Locale.US) ?: return false
+            val isAliExpress = host == "aliexpress.com" ||
+                    host.endsWith(".aliexpress.com") ||
+                    host == "aliexpress.us" ||
+                    host.endsWith(".aliexpress.us")
+            val path = uri.path ?: ""
+            isAliExpress && (path.contains("/item/") || path.contains("/i/"))
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     companion object {
 
         private const val TAG = "SmartCookieWebClient"
+
+        // Verified AliExpress app route:
+        // /imagesearch/similarpop.html?isSimilarPage=true&subScenario=skuOutOfStock
+        // &skuId=...&osf=...&image=...
+        private const val FIND_SIMILAR_SCRIPT = """(function() {
+            'use strict';
+            var panelId = 'nezzer-find-similar-panel';
+            if (!document.body || document.getElementById(panelId)) return;
+
+            var style = document.createElement('style');
+            style.textContent = '#' + panelId + '{position:fixed;z-index:2147483000;right:12px;bottom:18px;width:min(310px,calc(100vw - 24px));padding:12px;background:#fff;color:#172033;border:1px solid #d8deea;border-radius:15px;box-shadow:0 5px 24px rgba(0,0,0,.24);font:14px Arial,sans-serif;direction:ltr}#' + panelId + ' .nz-title{font-weight:700;font-size:15px;margin:0 0 8px}#' + panelId + ' .nz-list{display:flex;gap:7px;overflow-x:auto;padding:2px 0 9px}#' + panelId + ' .nz-thumb{flex:0 0 58px;width:58px;height:58px;padding:2px;border:2px solid #d9deea;border-radius:9px;background:#fff}#' + panelId + ' .nz-thumb.active{border-color:#625bff}#' + panelId + ' img{width:100%;height:100%;object-fit:contain}#' + panelId + ' .nz-note{font-size:11px;line-height:1.45;color:#596579;margin:4px 0 8px}#' + panelId + ' .nz-go{width:100%;border:0;border-radius:10px;padding:11px;background:#625bff;color:#fff;font-weight:700;font-size:14px}#' + panelId + ' .nz-close{float:right;border:0;background:transparent;color:#596579;font-size:18px;padding:0 4px}';
+            document.head.appendChild(style);
+
+            var panel = document.createElement('section');
+            panel.id = panelId;
+            panel.setAttribute('aria-label', 'Nezzer Find Similar');
+            panel.innerHTML = '<button class="nz-close" type="button" aria-label="Close">×</button><div class="nz-title">Find Similar on AliExpress</div><div class="nz-list"></div><div class="nz-note">Choose a product image. The selected SKU must be available on this product page.</div><button class="nz-go" type="button">Find similar products</button>';
+            document.body.appendChild(panel);
+
+            var list = panel.querySelector('.nz-list');
+            var note = panel.querySelector('.nz-note');
+            var go = panel.querySelector('.nz-go');
+            var chosenImage = '';
+            var chosenNode = null;
+
+            function imageUrl(img) {
+                if (!img) return '';
+                var value = img.currentSrc || img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-lazy');
+                if (!value || value.indexOf('data:') === 0) return '';
+                try {
+                    var parsed = new URL(value, location.href);
+                    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+                    return parsed.href;
+                } catch (_) { return ''; }
+            }
+
+            function collectImages() {
+                var seen = {};
+                var found = [];
+                Array.prototype.forEach.call(document.querySelectorAll('img'), function(img) {
+                    var src = imageUrl(img);
+                    if (!src || seen[src]) return;
+                    var width = img.naturalWidth || img.width || 0;
+                    var height = img.naturalHeight || img.height || 0;
+                    var text = ((img.alt || '') + ' ' + src).toLowerCase();
+                    if (width < 75 || height < 75 || /logo|avatar|icon|flag|rating|star/.test(text)) return;
+                    seen[src] = true;
+                    found.push({src:src,node:img});
+                });
+                return found.slice(0, 24);
+            }
+
+            function skuIdFor(node) {
+                var urlSku = '';
+                try { urlSku = new URL(location.href).searchParams.get('skuId') || ''; } catch (_) {}
+                if (/^\d{5,}$/.test(urlSku)) return urlSku;
+
+                var current = node;
+                for (var depth = 0; current && depth < 7; depth++, current = current.parentElement) {
+                    if (!current.attributes) continue;
+                    var attrs = ['data-sku-id','data-skuid','data-sku','sku-id'];
+                    for (var i = 0; i < attrs.length; i++) {
+                        var value = current.getAttribute(attrs[i]);
+                        if (value && /^\d{5,}$/.test(value)) return value;
+                    }
+                }
+
+                var selected = document.querySelector('[data-sku-id].selected,[data-sku-id].active,[data-skuid].selected,[data-skuid].active,input[name*="sku"]:checked');
+                if (selected) {
+                    var selectedValue = selected.getAttribute('data-sku-id') || selected.getAttribute('data-skuid') || selected.value || '';
+                    if (/^\d{5,}$/.test(selectedValue)) return selectedValue;
+                }
+
+                var html = document.documentElement ? document.documentElement.innerHTML : '';
+                var match = html.match(/["']selectedSkuId["']\s*:\s*["']?(\d{5,})/i);
+                return match ? match[1] : '';
+            }
+
+            function selectImage(item, button) {
+                chosenImage = item.src;
+                chosenNode = item.node;
+                Array.prototype.forEach.call(list.children, function(child) { child.classList.remove('active'); });
+                button.classList.add('active');
+                var sku = skuIdFor(chosenNode);
+                note.textContent = sku
+                    ? 'Image selected. SKU ' + sku + ' detected. Ready to open AliExpress Find Similar.'
+                    : 'Image selected, but the selected SKU ID was not exposed by this page. Select a SKU option on the product page, then try again.';
+            }
+
+            function renderImages() {
+                var items = collectImages();
+                list.replaceChildren();
+                items.forEach(function(item, index) {
+                    var button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'nz-thumb';
+                    button.setAttribute('aria-label', 'Select product image ' + (index + 1));
+                    var img = document.createElement('img');
+                    img.src = item.src;
+                    img.alt = 'Product image ' + (index + 1);
+                    button.appendChild(img);
+                    button.addEventListener('click', function() { selectImage(item, button); });
+                    list.appendChild(button);
+                });
+                if (items.length && !chosenImage) selectImage(items[0], list.firstElementChild);
+                if (!items.length) note.textContent = 'No product images were detected yet. Scroll the product gallery and reopen this panel.';
+            }
+
+            panel.querySelector('.nz-close').addEventListener('click', function() { panel.remove(); });
+            go.addEventListener('click', function() {
+                if (!chosenImage) { note.textContent = 'Select a product image first.'; return; }
+                var skuId = skuIdFor(chosenNode);
+                if (!skuId) {
+                    note.textContent = 'SKU ID unavailable. Select a SKU option on the AliExpress product page, then retry.';
+                    return;
+                }
+                var stock = '';
+                var current = chosenNode;
+                for (var depth = 0; current && depth < 7; depth++, current = current.parentElement) {
+                    stock = current.getAttribute && (current.getAttribute('data-sku-stock') || current.getAttribute('data-stock') || '');
+                    if (stock !== '') break;
+                }
+                var osf = stock !== '' && Number(stock) < 1 ? 'app_pdp_sold_out' : 'app_pdp_buy_limit';
+                var params = new URLSearchParams({
+                    isSimilarPage: 'true',
+                    subScenario: 'skuOutOfStock',
+                    skuId: skuId,
+                    osf: osf,
+                    image: chosenImage
+                });
+                location.href = 'https://m.aliexpress.com/imagesearch/similarpop.html?' + params.toString();
+            });
+
+            renderImages();
+            if (window.MutationObserver) {
+                var observer = new MutationObserver(function() {
+                    if (!document.getElementById(panelId)) { observer.disconnect(); return; }
+                    if (!chosenImage) renderImages();
+                });
+                observer.observe(document.body, {childList:true,subtree:true});
+                setTimeout(function() { observer.disconnect(); }, 20000);
+            }
+        })();"""
 
     }
 }
