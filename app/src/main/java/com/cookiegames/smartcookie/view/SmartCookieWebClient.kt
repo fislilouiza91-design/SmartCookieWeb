@@ -1185,7 +1185,12 @@ class SmartCookieWebClient(
                         stock = String(skuInfo.skuStock);
                     }
                 }
-                var osf = stock !== '' && Number(stock) < 1 ? 'app_pdp_sold_out' : 'app_pdp_buy_limit';
+                // Only an explicit numeric stock value can prove that the SKU is sold out.
+                // Empty, whitespace, and malformed values must remain unknown.
+                var normalizedStock = String(stock).trim();
+                var hasKnownStock = /^-?\\d+(?:\\.\\d+)?$/.test(normalizedStock);
+                var osf = hasKnownStock && Number(normalizedStock) < 1
+                    ? 'app_pdp_sold_out' : 'app_pdp_buy_limit';
                 var params = new URLSearchParams({
                     isSimilarPage: 'true',
                     subScenario: 'skuOutOfStock',
