@@ -87,7 +87,9 @@ data class FindSimilarRoute(
         fun fromProductDetail(
             detail: JSONObject?,
             sourceType: String? = null,
-            fallbackImageUrl: String? = null
+            fallbackImageUrl: String? = null,
+            fallbackSkuId: String? = null,
+            fallbackSkuStock: Int? = null
         ): FindSimilarRoute {
             val sku = detail?.optJSONObject("selectSkuPriceCo")
             val recommendValue = detail?.opt("recommendInfo")
@@ -103,8 +105,9 @@ data class FindSimilarRoute(
                 else -> null
             }
             return FindSimilarRoute(
-                skuId = sku?.optString("skuId")?.takeIf { it.isNotBlank() && it != "null" },
-                skuStock = parsedStock,
+                skuId = sku?.optString("skuId")?.takeIf { it.isNotBlank() && it != "null" }
+                    ?: fallbackSkuId?.takeIf { it.isNotBlank() && it != "null" },
+                skuStock = parsedStock ?: fallbackSkuStock,
                 previewImgUrl = sku?.optString("previewImgUrl")
                     ?.takeIf { it.isNotBlank() && it != "null" } ?: fallbackImageUrl,
                 defaultImageUrl = detail?.optString("defaultImageUrl")
