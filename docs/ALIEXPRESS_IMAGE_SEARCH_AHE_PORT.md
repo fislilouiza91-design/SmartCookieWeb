@@ -65,6 +65,9 @@ Observed app components and flow:
 11. Template data type 0 is a constant; type 1 resolves an expression ID from the runtime expression registry.
 12. Expression path lookup traverses JSON objects and arrays using dot/bracket path tokens.
 
+
+The exact binary section order and section lengths/counts, string encoding, numeric attribute IDs, full expression-node layout, `EnumMap` keys and additional registered widget IDs were **not** recovered. The repository's `AheBinaryReader` is therefore only a bounds-checked primitive reader, and `AheRuntime` is only a partial typed runtime model; neither is a complete `main.ahe` decoder or renderer.
+
 ### Confirmed widget IDs
 
 The decompiled `f4/d.java` registers `AHEImageWidgetNode$Builder` under:
