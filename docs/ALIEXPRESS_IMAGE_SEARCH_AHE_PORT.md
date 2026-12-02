@@ -96,3 +96,16 @@ Other widget class names observed include AHETextViewWidgetNode, AHEFastTextWidg
 8. Test against real AliExpress product pages and authenticated responses, then run Android build and regression tests.
 
 Until those steps are completed, the code must report unavailable session/signature/image-upload data instead of inventing a successful search result.
+
+## Additional WebView integration review (2026-12-02)
+
+A source-level review of `SmartCookieWebClient.onPageFinished()` and the injected helper found an important lifecycle edge case:
+
+- The helper is injected only after a completed page load, only for AliExpress item URLs, and only while the browser's JavaScript preference is enabled. The integration must not silently override that user preference.
+- The panel previously treated the existence of its DOM node as proof that it belonged to the current product. If the WebView completed navigation to another item while retaining the document/panel, the old image/SKU choices could remain visible.
+- The panel now records the exact page URL in `data-page-url`. On a later helper injection, it reuses the panel only for that same URL; otherwise it removes the old panel and its dedicated style element before rebuilding.
+- This fixes stale-panel reuse when `onPageFinished()` runs for the new item. It does **not** yet prove support for AliExpress single-page navigation that changes history state without a page-finished callback. That behavior still needs a live-device test before adding history hooks.
+- The selected SKU remains deliberately strict: an image is not enough by itself. The helper must find a valid SKU ID, and the product-detail JSON fallback accepts a SKU only when its `previewImgUrl` matches the chosen image. Missing stock is not treated as proof of sold-out status.
+- Opening the verified mobile route in the browser does not transfer the AliExpress Android app's authenticated session. The WebView must already have the required AliExpress cookies, or the route may ask the user to sign in.
+
+These are integration/lifecycle findings, not evidence that the authenticated MTop search API or AHE renderer is complete.
