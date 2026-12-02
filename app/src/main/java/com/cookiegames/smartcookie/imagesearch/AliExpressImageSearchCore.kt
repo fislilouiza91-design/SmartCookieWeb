@@ -56,6 +56,61 @@ object AliExpressImageSearchProtocol {
     }
 
     /**
+     * Optional values populated by the Android data source from its live app
+     * environment. Unknown values are omitted rather than replaced with
+     * placeholders; authenticated identifiers are emitted only when logged in.
+     */
+    data class Environment(
+        val isLoggedIn: Boolean = false,
+        val userId: String? = null,
+        val memberSeq: String? = null,
+        val utdId: String? = null,
+        val ttid: String? = null,
+        val deviceId: String? = null,
+        val appVersion: String? = null,
+        val sversion: String? = null,
+        val shippingCountry: String? = null,
+        val state: String? = null,
+        val city: String? = null,
+        val language: String? = null,
+        val currency: String? = null,
+        val selectedStyleTab: Boolean = false,
+        val dayFloorFatigue: String? = null,
+        val streamId: String? = null
+    )
+
+    fun buildSearchParameters(
+        page: Int,
+        locale: String = DEFAULT_LOCALE,
+        environment: Environment = Environment(),
+        previousPageWasCached: Boolean = false
+    ): Map<String, String> {
+        val result = LinkedHashMap(verifiedSearchParameters(page, locale))
+        fun add(key: String, value: String?) {
+            if (!value.isNullOrBlank()) result[key] = value
+        }
+        if (environment.isLoggedIn) {
+            add("userId", environment.userId)
+            add("memberSeq", environment.memberSeq)
+        }
+        add("utd_id", environment.utdId)
+        add("ttid", environment.ttid)
+        add("deviceId", environment.deviceId)
+        add("appVersion", environment.appVersion)
+        add("sversion", environment.sversion)
+        add("shpt_co", environment.shippingCountry)
+        add("_state", environment.state)
+        add("_city", environment.city)
+        add("_lang", environment.language)
+        add("_currency", environment.currency)
+        add("lang", environment.language)
+        if (environment.selectedStyleTab) add("selectedStyleTab", "1")
+        if (page == 1) add("dayFloorFatigue", environment.dayFloorFatigue)
+        if (page > 1 && !previousPageWasCached) add("streamId", environment.streamId)
+        return result
+    }
+
+    /**
      * Route extras observed for ImageSearchSimilar. These are kept separate
      * from the MTop parameter map because the APK analysis did not prove that
      * every route extra is forwarded unchanged to the API.
