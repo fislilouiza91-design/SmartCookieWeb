@@ -38,7 +38,7 @@ Important: `appId=19587` appears in missing-parameter telemetry. It is not verif
 
 ## Result and pagination model
 
-- The response parser reads a JSON root/body, page information and AHE mods.
+- The response parser reads a JSON root/body and page information, preferring the named `mods` branch before a guarded fallback scan so unrelated filter/metadata arrays are less likely to be mistaken for result cells.
 - `productV3` items whose `tItemType` begins with `nj_` are normalized to `nt_js_cell`; original item type and pageInfoExtra are retained in the app.
 - AHE conversion types observed: `nt_js_cell` to `AHEListBean`, `ahe_mods` to `AHEModsBean`, `ahe_common_mods` to `CommonAHEModsBean`, and `nt_rapid_filters` to `ImageSearchRapidFilterBean`.
 - `pageInfo.finished` is the pagination completion signal; do not conflate it with the independent `cb.a.r()` flag.
