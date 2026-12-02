@@ -1103,7 +1103,7 @@ class SmartCookieWebClient(
                 function find(value, depth) {
                     if (!value || depth > 22) return null;
                     if (typeof value === 'string') {
-                        if (value.length > 0 && value.length <= 1500000 && /^[\\s]*[\\[{]/.test(value)) {
+                        if (value.length > 0 && value.length <= 1500000 && /^[\s]*[\[{]/.test(value)) {
                             try { return find(JSON.parse(value), depth + 1); } catch (_) {}
                         }
                         return null;
@@ -1122,7 +1122,7 @@ class SmartCookieWebClient(
                         normalizedImageUrl(sku.previewImgUrl) === target) return sku;
 
                     var skuId = value.skuId || value.sku_id || value.skuID;
-                    if (skuId && /^\\d{5,}$/.test(String(skuId))) {
+                    if (skuId && /^\d{5,}$/.test(String(skuId))) {
                         for (var imageIndex = 0; imageIndex < imageKeys.length; imageIndex++) {
                             var imageValue = value[imageKeys[imageIndex]];
                             if (typeof imageValue === 'string' &&
@@ -1178,7 +1178,7 @@ class SmartCookieWebClient(
                     var attrs = ['data-sku-id','data-skuid','data-sku','sku-id','data-skuid'];
                     for (var i = 0; i < attrs.length; i++) {
                         var value = current.getAttribute(attrs[i]);
-                        if (value && /^\\d{5,}$/.test(value)) return value;
+                        if (value && /^\d{5,}$/.test(value)) return value;
                     }
                 }
 
@@ -1195,13 +1195,13 @@ class SmartCookieWebClient(
                     var optionAttrs = ['data-sku-id','data-skuid','data-sku','sku-id','data-skuid'];
                     for (var j = 0; j < optionAttrs.length; j++) {
                         var optionId = option.getAttribute(optionAttrs[j]);
-                        if (optionId && /^\\d{5,}$/.test(optionId)) return optionId;
+                        if (optionId && /^\d{5,}$/.test(optionId)) return optionId;
                     }
                 }
 
                 var info = skuInfoForImage(image);
                 var resolvedSkuId = info && String(info.skuId || '');
-                return /^\\d{5,}$/.test(resolvedSkuId) ? resolvedSkuId : '';
+                return /^\d{5,}$/.test(resolvedSkuId) ? resolvedSkuId : '';
             }
             function selectImage(item, button) {
                 chosenImage = item.src;
@@ -1266,10 +1266,10 @@ class SmartCookieWebClient(
                     stock = String(skuInfo.skuStock);
                 }
                 var normalizedStock = String(stock).trim();
-                var hasKnownStock = /^-?\\d+(?:\\.\\d+)?$/.test(normalizedStock);
+                var hasKnownStock = /^-?\d+(?:\.\d+)?$/.test(normalizedStock);
                 var osf = hasKnownStock && Number(normalizedStock) < 1
                     ? 'app_pdp_sold_out' : 'app_pdp_buy_limit';
-                var productMatch = location.pathname.match(/\\/(?:item|i)\\/(\\d+)(?:\\.html)?/i);
+                var productMatch = location.pathname.match(/\/(?:item|i)\/(\d+)(?:\.html)?/i);
                 var params = new URLSearchParams({
                     isSimilarPage: 'true',
                     subScenario: 'skuOutOfStock',
