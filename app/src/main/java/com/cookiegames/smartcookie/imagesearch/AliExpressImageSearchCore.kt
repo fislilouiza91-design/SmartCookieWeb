@@ -254,6 +254,7 @@ data class ImageSearchPagingState(
             isCache = false,
             streamId = if (previousPageWasCached) null else nextStreamId
         )
+    }
 }
 
 /**
