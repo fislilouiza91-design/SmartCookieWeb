@@ -20,6 +20,7 @@ import com.cookiegames.smartcookie.utils.FileUtils
 import com.cookiegames.smartcookie.utils.MemoryLeakUtils
 import com.cookiegames.smartcookie.utils.installMultiDex
 import android.os.StrictMode
+import android.util.Log
 import io.reactivex.Scheduler
 import io.reactivex.Single
 import io.reactivex.plugins.RxJavaPlugins
@@ -96,7 +97,10 @@ class BrowserApp : Application() {
                     bookmarkModel.addBookmarkList(assetsBookmarks)
                 }
                 .subscribeOn(databaseScheduler)
-                .subscribe()
+                .subscribe(
+                    { /* Default bookmarks imported successfully. */ },
+                    { error -> Log.e(TAG, "Unable to initialize default bookmarks", error) }
+                )
         if (buildInfo.buildType == BuildType.DEBUG) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
