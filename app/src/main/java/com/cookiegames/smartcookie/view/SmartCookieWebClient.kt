@@ -412,10 +412,6 @@ class SmartCookieWebClient(
 
                 view.loadDataWithBaseURL(null, Utils.buildErrorPage(color, title, error, reload, false), "text/html; charset=utf-8", "UTF-8", null)
                 view.invalidate()
-                // The local Nezzer search page needs JavaScript for its Check link action.
-        // Preserve the user's JavaScript preference on all external websites.
-        val isNezzerSearchHome = url.contains(BuildConfig.APPLICATION_ID + "/files/homepage.html")
-        view.settings.javaScriptEnabled = userPreferences.javaScriptEnabled || isNezzerSearchHome
             }
 
 
@@ -542,7 +538,10 @@ class SmartCookieWebClient(
         zoomed = false
         first = true
         currentUrl = url
-        view.settings.javaScriptEnabled = userPreferences.javaScriptEnabled
+        // The generated Nezzer homepage is a local file and must always be able
+        // to run its own Check link handler, regardless of the browser JS setting.
+        val isNezzerSearchHome = url.contains(BuildConfig.APPLICATION_ID + "/files/homepage.html")
+        view.settings.javaScriptEnabled = userPreferences.javaScriptEnabled || isNezzerSearchHome
 
         if(userPreferences.noAmp){
             view.evaluateJavascript(noAMP.provideJs(), null)
@@ -628,7 +627,7 @@ class SmartCookieWebClient(
         if(userPreferences.cookieBlockEnabled){
             view.evaluateJavascript(cookieBlock.provideJs(), null)
         }
-        if (userPreferences.javaScriptChoice === JavaScriptChoice.BLACKLIST) {
+        if (!isNezzerSearchHome && userPreferences.javaScriptChoice === JavaScriptChoice.BLACKLIST) {
             if (userPreferences.javaScriptBlocked !== "" && userPreferences.javaScriptBlocked !== " ") {
                 val arrayOfURLs = userPreferences.javaScriptBlocked
                 var strgs: Array<String> = arrayOfURLs.split(",".toRegex()).dropLastWhile({ it.isEmpty() }).toTypedArray()
@@ -645,7 +644,7 @@ class SmartCookieWebClient(
                 else{ return }
             }
         }
-        else  if (userPreferences.javaScriptChoice === JavaScriptChoice.WHITELIST) run {
+        else if (!isNezzerSearchHome && userPreferences.javaScriptChoice === JavaScriptChoice.WHITELIST) run {
             if (userPreferences.javaScriptBlocked !== "" && userPreferences.javaScriptBlocked !== " ") {
                 val arrayOfURLs = userPreferences.javaScriptBlocked
                 var strgs: Array<String> = arrayOfURLs.split(",".toRegex()).dropLastWhile({ it.isEmpty() }).toTypedArray()
