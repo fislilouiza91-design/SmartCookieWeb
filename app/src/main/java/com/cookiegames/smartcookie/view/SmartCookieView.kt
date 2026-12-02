@@ -247,8 +247,9 @@ class SmartCookieView(
             WebSettingsCompat.setForceDark(webView!!.getSettings(), WebSettingsCompat.FORCE_DARK_ON)
         }
 
-        if(userPreferences.firstLaunch){
-            loadOnboardingPage()
+        // Do not replace the browser's start page with the legacy onboarding HTML.
+        // Mark the old first-launch flag as handled for existing installations.
+        if (userPreferences.firstLaunch) {
             userPreferences.firstLaunch = false
         }
     }
