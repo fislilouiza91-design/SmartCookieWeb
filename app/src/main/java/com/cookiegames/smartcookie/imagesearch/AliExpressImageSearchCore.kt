@@ -354,10 +354,10 @@ object AheSearchResponseParser {
             AhePageInfo(finishedValue, it)
         }
 
-        // In AHE responses "mods" may be an object containing nested module
-        // arrays rather than a direct JSONArray. Find only arrays whose entries
-        // resemble list cells, avoiding unrelated filter/metadata arrays.
-        val mods = findItemArray(root)
+        // Prefer the response's named "mods" branch. A generic recursive
+        // array scan can otherwise mistake filter/product metadata arrays for
+        // the result list when they happen to contain model-like objects.
+        val mods = findNamedModsArray(root) ?: findItemArray(root)
         val items = ArrayList<AheListItem>()
         if (mods != null) {
             for (index in 0 until mods.length()) {
@@ -411,6 +411,30 @@ object AheSearchResponseParser {
             val value = root.opt(names.next())
             if (value is JSONObject) {
                 findObject(value, key)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findNamedModsArray(value: Any?): JSONArray? {
+        when (value) {
+            is JSONObject -> {
+                val keys = value.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val child = value.opt(key)
+                    if (key == "mods") {
+                        findItemArray(child)?.let { return it }
+                    }
+                    if (child is JSONObject) {
+                        findNamedModsArray(child)?.let { return it }
+                    }
+                }
+            }
+            is JSONArray -> {
+                for (index in 0 until value.length()) {
+                    findNamedModsArray(value.opt(index))?.let { return it }
+                }
             }
         }
         return null
