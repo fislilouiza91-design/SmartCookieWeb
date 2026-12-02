@@ -1048,29 +1048,19 @@ class SmartCookieWebClient(
             }
 
             function skuIdFor(node) {
-                var urlSku = '';
-                try { urlSku = new URL(location.href).searchParams.get('skuId') || ''; } catch (_) {}
-                if (/^\d{5,}$/.test(urlSku)) return urlSku;
-
+                // Never pair an arbitrary gallery image with a page-level or
+                // unrelated selected SKU. The SKU must be attached to this
+                // image's own DOM branch.
                 var current = node;
                 for (var depth = 0; current && depth < 7; depth++, current = current.parentElement) {
-                    if (!current.attributes) continue;
+                    if (!current.getAttribute) continue;
                     var attrs = ['data-sku-id','data-skuid','data-sku','sku-id'];
                     for (var i = 0; i < attrs.length; i++) {
                         var value = current.getAttribute(attrs[i]);
                         if (value && /^\d{5,}$/.test(value)) return value;
                     }
                 }
-
-                var selected = document.querySelector('[data-sku-id].selected,[data-sku-id].active,[data-skuid].selected,[data-skuid].active,input[name*="sku"]:checked');
-                if (selected) {
-                    var selectedValue = selected.getAttribute('data-sku-id') || selected.getAttribute('data-skuid') || selected.value || '';
-                    if (/^\d{5,}$/.test(selectedValue)) return selectedValue;
-                }
-
-                var html = document.documentElement ? document.documentElement.innerHTML : '';
-                var match = html.match(/["']selectedSkuId["']\s*:\s*["']?(\d{5,})/i);
-                return match ? match[1] : '';
+                return '';
             }
 
             function selectImage(item, button) {
