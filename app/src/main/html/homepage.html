@@ -73,7 +73,34 @@ function parseAliExpressProduct(raw){
    return {id:id,url:'https://www.aliexpress.com/item/'+id+'.html'};
  }catch(e){return null;}
 }
-// Check-link handling is registered once in the Find Similar integration block below.
+// Register the product-link action before optional image-gallery setup, so a gallery error
+// cannot leave the primary Check link button without a handler.
+function checkAliExpressLink(){
+ const input=document.getElementById('productUrl');
+ const statusElement=document.getElementById('status');
+ const results=document.getElementById('linkResults');
+ try{
+  const raw=input.value.trim();
+  results.style.display='none';
+  statusElement.textContent='Checking product link…';
+  if(!raw){statusElement.textContent=t.enterLink;input.focus();return;}
+  const info=parseAliExpressProduct(raw);
+  if(!info){statusElement.textContent=t.invalid+' Use a complete AliExpress product URL containing the item ID.';return;}
+  document.getElementById('productSummary').textContent=t.productFound+info.id+t.needsEngine;
+  document.getElementById('openProduct').href=info.url;
+  document.getElementById('searchId').href='https://www.aliexpress.com/wholesale?SearchText='+encodeURIComponent(info.id);
+  document.getElementById('aeImage').href=info.url;
+  results.style.display='block';
+  statusElement.textContent=t.productFound+info.id+t.needsEngine;
+ }catch(error){
+  statusElement.textContent='Check link failed: '+String(error&&error.message||error);
+ }
+}
+document.getElementById('checkLink').addEventListener('click',checkAliExpressLink);
+document.getElementById('productUrl').addEventListener('keydown',event=>{
+ if(event.key==='Enter'){event.preventDefault();checkAliExpressLink();}
+});
+
 // Local image inspection and hand-off helper (no image is uploaded by this page).
 const imageInfo=document.getElementById('imageInfo'),imageMeta=document.getElementById('imageMeta');let selectedImageDetails='',selectedImageFile=null;
 document.getElementById('photo').addEventListener('change',()=>{const f=document.getElementById('photo').files?.[0];if(!f)return;selectedImageFile=f;const img=document.getElementById('preview');img.onload=()=>{selectedImageDetails='File: '+f.name+'\\nType: '+f.type+'\\nSize: '+Math.round(f.size/1024)+' KB\\nDimensions: '+img.naturalWidth+' x '+img.naturalHeight+' px';imageMeta.textContent=selectedImageDetails.replaceAll('\\n',' · ');imageInfo.style.display='block';};});
@@ -116,34 +143,7 @@ document.getElementById('lensUploadGuide').addEventListener('click',async()=>{if
    document.getElementById('similarNote').textContent=chosen.length+' image(s) selected. The selected local image remains on this device; the AliExpress upload/request protocol is still being integrated.';
    status.textContent='Image gallery ready. Select an image, then add its AliExpress product link.';
  });
- document.getElementById('checkLink').addEventListener('click',()=>{
-   const token=++requestToken;
-   const inputUrl=document.getElementById('productUrl');
-   const raw=inputUrl.value.trim();
-   const linkResults=document.getElementById('linkResults');
-   const imageResults=document.getElementById('imageResults');
-   linkResults.style.display='none';
-   bridge.style.display='none';
-   status.textContent='';
-   if(!raw){status.textContent=t.enterLink;inputUrl.focus();return;}
-   const info=productIdFrom(raw);
-   if(!info){status.textContent=t.invalid+' Check that this is a full AliExpress product URL containing an item ID.';return;}
-   status.textContent=t.productFound+info.id+t.needsEngine;
-   document.getElementById('productSummary').textContent=t.productFound+info.id+t.needsEngine;
-   document.getElementById('openProduct').href=info.url;
-   document.getElementById('searchId').href='https://www.aliexpress.com/wholesale?SearchText='+encodeURIComponent(info.id);
-   linkResults.style.display='block';
-   imageResults.style.display='block';
-   bridge.style.display='block';
-   document.getElementById('similarNote').textContent='Product '+info.id+' recognized. Similar-product results are not yet available in this build. Open the product page and use the Find Similar panel there.';
-   const button=document.getElementById('openSimilar');
-   button.onclick=()=>{if(token!==requestToken)return;window.open(info.url,'_blank','noopener');};
-   document.getElementById('aeImage').href=info.url;
- });
- document.getElementById('productUrl').addEventListener('keydown',event=>{
-   if(event.key==='Enter'){event.preventDefault();document.getElementById('checkLink').click();}
- });
- clear.addEventListener('click',()=>{requestToken++;revoke();chosen=[];active=0;selectedImageFile=null;selectedImageDetails='';imageInfo.style.display='none';gallery.replaceChildren();bridge.style.display='none';});
+clear.addEventListener('click',()=>{requestToken++;revoke();chosen=[];active=0;selectedImageFile=null;selectedImageDetails='';imageInfo.style.display='none';gallery.replaceChildren();bridge.style.display='none';});
  document.getElementById('openSimilar').addEventListener('click',()=>{
    const info=productIdFrom(document.getElementById('productUrl').value.trim());if(!info){status.textContent='Enter a valid AliExpress product link first.';return;}
    window.open(info.url,'_blank','noopener');
