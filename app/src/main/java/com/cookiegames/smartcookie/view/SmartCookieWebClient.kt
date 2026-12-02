@@ -1064,7 +1064,8 @@ class SmartCookieWebClient(
                 try {
                     var parsed = new URL(value, location.href);
                     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
-                    return (parsed.origin + parsed.pathname).toLowerCase();
+                    // Hosts are case-insensitive, but URL paths may be case-sensitive.
+                    return parsed.origin.toLowerCase() + parsed.pathname;
                 } catch (_) { return ''; }
             }
 
