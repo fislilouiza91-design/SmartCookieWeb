@@ -218,8 +218,14 @@ object MtopRequestEncoder {
         call.validate(context)
         signed.validate()
 
-        val data = JSONObject()
-        call.parameters.forEach { (key, value) -> data.put(key, value) }
+        // ImageSearchDataSourceV3 extends ia.a, whose a() method places
+        // the serialized search map under the outer MTop "params" field:
+        // form data = {"params":"{...search parameters...}"}.
+        // Keep this nesting exact; a flat data object is not accepted by
+        // the AliExpress search transport.
+        val searchParams = JSONObject()
+        call.parameters.forEach { (key, value) -> searchParams.put(key, value) }
+        val data = JSONObject().put("params", searchParams.toString())
 
         val form = linkedMapOf(
             "api" to call.api,
