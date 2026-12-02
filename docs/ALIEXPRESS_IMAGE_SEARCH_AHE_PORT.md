@@ -7,6 +7,7 @@ This document records the verified Android 8.180.1 findings and the implementati
 ## Verified Find Similar entry flow
 
 - The product-detail SKU panel selects a `GalaxySKUPropertyValue` for which `hasImage()` is true.
+- In `AISkuPanelFragment.j3()`, the APK scans `GalaxySKUPropertyValue[]` and selects the first non-null entry whose `hasImage()` is true, then takes its `getImgPath()`. It calls `t70.c.b(productJson, selectedSkuInfo, imgPath)` to build `FindSimilarRouteParams`; if the result has no SKU ID, it fills it from `GalaxySKUInfo` via `t.b(...)`, and if stock is missing it fills stock from the SKU view model (`T2().d()`).
 - The image path is read from that SKU property (`imgPath`).
 - The app builds the popup route through `t70.c.c()`.
 - The route is `https://m.aliexpress.com/imagesearch/similarpop.html`.
