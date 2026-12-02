@@ -1,0 +1,94 @@
+# AliExpress Find Similar / Image Search integration notes
+
+Target: `SmartCookieWeb`, branch `dev`.
+
+This document records the verified Android 8.180.1 findings and the implementation boundary. It is intentionally explicit about unknown protocol details so the browser does not display fabricated products.
+
+## Verified Find Similar entry flow
+
+- The product-detail SKU panel selects a `GalaxySKUPropertyValue` for which `hasImage()` is true.
+- The image path is read from that SKU property (`imgPath`).
+- The app builds the popup route through `t70.c.c()`.
+- The route is `https://m.aliexpress.com/imagesearch/similarpop.html`.
+- Observed route arguments include `isSimilarPage=true`, `subScenario=skuOutOfStock`, `skuId`, `osf`, and `image`; `sourceType` is optional.
+- `osf` is `app_pdp_sold_out` when stock is below one and `app_pdp_buy_limit` otherwise.
+- `DetailStoreRcmdManager` uses `similarData.subScenario=slide_find_similar` for its separate recommendation flow.
+
+The browser helper is injected only on AliExpress item pages. It collects candidate product images and requires a SKU identifier on the selected image's own DOM branch. It does not guess a SKU from an unrelated page-level selection.
+
+## Verified ImageSearch activity and request metadata
+
+- Activity: `ImageSearchSimilarV3Activity`.
+- Package: `com.aliexpress.module.imagesearchv2`.
+- Page: `ImageSearchSimilar`.
+- SPM_B: `imagesearchsimilar`.
+- Route: `/imageSearch/similar.html`.
+- Intent extras include `imageSearchSimilarBean` / `imageSearchSimilarObject`.
+- MTop API: `mtop.relationrecommend.aliexpressrecommend.recommend`.
+- API version: `1.0`.
+- Tag: `AeRecommend`.
+- Method: POST; session required; ecode not required.
+- Data source page size: 10.
+- Verified request data-source parameters include `searchBizScene=imageSearch`, `style=gallery`, `isAENSearch=true`, `supportNJ=true`, `clientType=android`, locale, page and pageSize.
+- The data source also populates logged-in user identifiers, `utd_id`, `ttid`, device ID, app version, shipping/location/currency/language values and conditional stream state.
+- Route extras include `osf`, `image`, `productId`, `skuId`, `subScenario`, `page=1`, `isNewImageSearch=true`, and `isSimilarPage=true`.
+
+Important: `appId=19587` appears in missing-parameter telemetry. It is not verified as the API's appId and must not be used as one.
+
+## Result and pagination model
+
+- The response parser reads a JSON root/body, page information and AHE mods.
+- `productV3` items whose `tItemType` begins with `nj_` are normalized to `nt_js_cell`; original item type and pageInfoExtra are retained in the app.
+- AHE conversion types observed: `nt_js_cell` to `AHEListBean`, `ahe_mods` to `AHEModsBean`, `ahe_common_mods` to `CommonAHEModsBean`, and `nt_rapid_filters` to `ImageSearchRapidFilterBean`.
+- `pageInfo.finished` is the pagination completion signal; do not conflate it with the independent `cb.a.r()` flag.
+- `cb.a.v()` is `isNew`; `cb.a.u()` is `isCache`.
+- The data source page size is 10. Stream IDs are conditionally reused for later non-cached pages.
+- `ImageSearchSimilarBeanV3` exposes productId, skuId, image, title, evaluation, trade, p4p, prices, trace, union and shopNow.
+- Product header click routing differs when a union payload exists. Sponsored cards carry their own clickUrl and must not receive a fabricated one.
+
+## AHE rendering pipeline
+
+Observed app components and flow:
+
+1. `AHEListBean` retains type/itemType/cardType/item_id, model/template, pageInfoExtra, productId, p4p, displayStyle, originItemType and imageSearchRealPos.
+2. `ImageSearchAHEViewHolder` reads productId and trace/algo_pvid and marks p4p cards as ads.
+3. `v8.b.d()` builds the AHE payload with __nxType__, model, status and storage.
+4. Status includes dimensions, page number, layout style, index, keyword, bucket, template type, pageInfo, pageName, hubbleInfo, SPM values, sequence/position and wishlist state.
+5. `BaseAHEViewHolder` builds initialization JSON and delegates rendering/routing to AHEEngine.
+6. `AHEEngine` attaches the template item and JSON to runtime context and creates the widget tree.
+7. `l0` loads cached or remote template packages. `main.ahe` begins with the three-byte `AHE` magic.
+8. The binary reader uses big-endian primitive reads. `q5/b.java` exposes byte, short, int, long, double, position/offset and byte-array operations.
+9. `p5/a` creates widgets by numeric ID through the widget registry, then applies typed attributes.
+10. `AHERuntimeContext` maintains separate widget, data-parser and event-handler registries.
+11. Template data type 0 is a constant; type 1 resolves an expression ID from the runtime expression registry.
+12. Expression path lookup traverses JSON objects and arrays using dot/bracket path tokens.
+
+### Confirmed widget IDs
+
+The decompiled `f4/d.java` registers `AHEImageWidgetNode$Builder` under:
+
+- `7700670404894374791`
+- `8840950490744612256`
+
+Other widget class names observed include AHETextViewWidgetNode, AHEFastTextWidgetNode, AHELinearLayoutWidgetNode, AHERecyclerLayout and AHERichTextWidgetNode. Their numeric IDs and their per-attribute numeric IDs are not yet confirmed in this repository.
+
+## Current code in SmartCookieWeb
+
+- `imagesearch/AliExpressImageSearchCore.kt`: verified API constants, request parameter descriptors, response envelope parsing, product bean adapter and confirmed image widget IDs.
+- `imagesearch/AheBinaryReader.kt`: bounds-checked big-endian primitive reader and AHE magic validation.
+- `imagesearch/AheRuntime.kt`: typed attributes, widget runtime records, known image widget factory, runtime registries, template-data modes and JSON path traversal.
+- `view/SmartCookieWebClient.kt`: AliExpress-only Find Similar helper and selected-image/SKU safety checks.
+- `html/homepage.html`: product-link parsing, share-link support and hand-off to the product page.
+
+## Remaining work — not yet implemented
+
+1. Obtain the exact authenticated MTop gateway URL, appKey/signature generation, required cookies and headers from the live app session. The appId telemetry value must not be substituted.
+2. Implement image upload or the exact remote image URL acquisition path. A local file is not equivalent to the app's SKU image URL.
+3. Complete the exact AHE binary record grammar, all widget IDs and typed attribute-ID mappings.
+4. Implement template download/cache and `main.ahe` decoding end-to-end.
+5. Implement the full AHE expression evaluator, slot binding, event handlers and widget rendering.
+6. Bind the authenticated MTop transport to the browser's session and the image-search UI.
+7. Render real products, prices, ratings, ads, rapid filters and pagination from actual responses.
+8. Test against real AliExpress product pages and authenticated responses, then run Android build and regression tests.
+
+Until those steps are completed, the code must report unavailable session/signature/image-upload data instead of inventing a successful search result.
