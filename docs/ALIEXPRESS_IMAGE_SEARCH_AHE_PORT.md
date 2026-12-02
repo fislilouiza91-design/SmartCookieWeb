@@ -14,7 +14,7 @@ This document records the verified Android 8.180.1 findings and the implementati
 - `osf` is `app_pdp_sold_out` when stock is below one and `app_pdp_buy_limit` otherwise.
 - `DetailStoreRcmdManager` uses `similarData.subScenario=slide_find_similar` for its separate recommendation flow.
 
-The browser helper is injected only on AliExpress item pages. It collects candidate product images and requires a SKU identifier on the selected image's own DOM branch. It does not guess a SKU from an unrelated page-level selection.
+The browser helper is injected only on AliExpress item pages. It collects candidate product images and first checks for a SKU identifier on the selected image's own DOM branch. It can also inspect inline JSON / known product globals for `selectSkuPriceCo.{skuId,skuStock,previewImgUrl}`, but accepts that SKU only when its preview image matches the selected image. It does not guess a SKU from an unrelated page-level selection.
 
 ## Verified ImageSearch activity and request metadata
 
