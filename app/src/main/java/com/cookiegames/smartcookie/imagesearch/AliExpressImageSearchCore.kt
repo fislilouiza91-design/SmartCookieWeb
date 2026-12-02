@@ -221,6 +221,69 @@ data class AheSearchPage(
 )
 
 /**
+ * Paging semantics recovered from ImageSearchDataSourceV3 and cb.a:
+ * page size is 10, isNew resets list counters, isCache is independent, and
+ * streamId is reused only for a later page whose previous result was not cache.
+ */
+data class ImageSearchPagingState(
+    val pageNumber: Int = 1,
+    val isNew: Boolean = true,
+    val isCache: Boolean = false,
+    val streamId: String? = null
+) {
+    init {
+        require(pageNumber >= 1) { "pageNumber must be >= 1" }
+    }
+
+    val pageSize: Int
+        get() = AliExpressImageSearchProtocol.PAGE_SIZE
+
+    val shouldResetListPosition: Boolean
+        get() = isNew
+
+    fun streamIdForRequest(previousPageWasCached: Boolean): String? {
+        return if (pageNumber > 1 && !previousPageWasCached) {
+            streamId?.takeIf { it.isNotBlank() }
+        } else null
+    }
+
+    fun nextPage(previousPageWasCached: Boolean, nextStreamId: String? = streamId): ImageSearchPagingState? {
+        if (previousPageWasCached && pageNumber == 1) return copy(
+            pageNumber = pageNumber + 1,
+            isNew = false,
+            isCache = false,
+            streamId = nextStreamId
+        )
+        return copy(
+            pageNumber = pageNumber + 1,
+            isNew = false,
+            isCache = false,
+            streamId = nextStreamId
+        )
+    }
+}
+
+/**
+ * The AHE holder's v8.b.d() payload shape. Status/storage are passed through
+ * from the caller so the app-specific metadata is never guessed here.
+ */
+data class AheTemplateRenderPayload(
+    val nxType: String,
+    val model: JSONObject,
+    val status: JSONObject,
+    val storage: JSONObject? = null
+) {
+    fun toJson(): JSONObject {
+        val result = JSONObject()
+            .put("__nxType__", nxType)
+            .put("model", model)
+            .put("status", status)
+        if (storage != null) result.put("storage", storage)
+        return result
+    }
+}
+
+/**
  * Partial AHE envelope parser. It preserves raw model/template payloads rather
  * than guessing undocumented image/title/price property identifiers.
  */
