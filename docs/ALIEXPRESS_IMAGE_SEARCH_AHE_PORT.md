@@ -74,10 +74,13 @@ Other widget class names observed include AHETextViewWidgetNode, AHEFastTextWidg
 
 ## Current code in SmartCookieWeb
 
-- `imagesearch/AliExpressImageSearchCore.kt`: verified API constants, request parameter descriptors, response envelope parsing, product bean adapter and confirmed image widget IDs.
+- `imagesearch/AliExpressImageSearchCore.kt`: verified API constants, request parameter descriptors, signed MTop form encoder (signature/appKey supplied externally), nested response envelope parsing, product bean adapter and confirmed image widget IDs.
+- `imagesearch/AliExpressFindSimilarRoute.kt`: popup route builder with SKU/image validation and stock-to-OSF mapping.
 - `imagesearch/AheBinaryReader.kt`: bounds-checked big-endian primitive reader and AHE magic validation.
 - `imagesearch/AheRuntime.kt`: typed attributes, widget runtime records, known image widget factory, runtime registries, template-data modes and JSON path traversal.
 - `view/SmartCookieWebClient.kt`: AliExpress-only Find Similar helper and selected-image/SKU safety checks.
+- `.github/workflows/android-debug-build.yml`: unsigned debug build verification on changes to the app and Gradle configuration.
+- Gradle versions plugin removed because it was unused and unavailable from the configured repositories; debug signing configuration no longer fails when no release keystore is present.
 - `html/homepage.html`: product-link parsing, share-link support and hand-off to the product page.
 
 ## Remaining work — not yet implemented
