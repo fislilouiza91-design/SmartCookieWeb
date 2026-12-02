@@ -359,11 +359,7 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
         setSupportActionBar(toolbar)
         val actionBar = requireNotNull(supportActionBar)
 
-        if(userPreferences.firstLaunch){
-            startActivity(Intent(this, Onboarding::class.java))
-            userPreferences.firstLaunch = false
-            finish()
-        }
+        // Skip the first-run onboarding slides and open the browser/search home directly.
 
         //TODO make sure dark theme flag gets set correctly
         isDarkTheme = userPreferences.useTheme == AppTheme.DARK || userPreferences.useTheme == AppTheme.BLACK || isIncognito()
