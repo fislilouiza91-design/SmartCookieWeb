@@ -34,7 +34,7 @@ data class FindSimilarRoute(
         if (isSoldOut) recommendParam4SoldOut else recommendParam4PurchaseLimitation
 
     /**
-     * Exact page route observed in t70.c.c().
+     * Exact page route observed in the AliExpress singleton call t70.c.a.c().
      * Uri.Builder safely encodes image URLs and other query values.
      */
     fun toUrl(): String {
