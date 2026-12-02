@@ -137,8 +137,14 @@ data class AheListItem(
     val itemType: String?,
     val originalItemType: String?,
     val itemId: String?,
+    val cardType: String?,
+    val templateName: String?,
     val productId: String?,
     val p4p: JSONObject?,
+    val pageInfoExtra: JSONObject?,
+    val template: JSONObject?,
+    val pageName: String?,
+    val displayStyle: String?,
     val imageSearchRealPos: Int?,
     val rawModel: JSONObject,
     val raw: JSONObject
@@ -177,7 +183,10 @@ object AheSearchResponseParser {
             AhePageInfo(finishedValue, it)
         }
 
-        val mods = findArray(root, "mods")
+        // In AHE responses "mods" may be an object containing nested module
+        // arrays rather than a direct JSONArray. Find only arrays whose entries
+        // resemble list cells, avoiding unrelated filter/metadata arrays.
+        val mods = findItemArray(root)
         val items = ArrayList<AheListItem>()
         if (mods != null) {
             for (index in 0 until mods.length()) {
@@ -208,9 +217,15 @@ object AheSearchResponseParser {
             } else originalItemType,
             originalItemType = originalItemType,
             itemId = raw.optString("item_id").takeIf { it.isNotBlank() },
+            cardType = raw.optString("cardType").takeIf { it.isNotBlank() },
+            templateName = raw.optString("templateName").takeIf { it.isNotBlank() },
             productId = raw.optString("productId").takeIf { it.isNotBlank() }
                 ?: model.optString("productId").takeIf { it.isNotBlank() },
             p4p = raw.optJSONObject("p4p") ?: model.optJSONObject("p4p"),
+            pageInfoExtra = raw.optJSONObject("pageInfoExtra"),
+            template = raw.optJSONObject("template"),
+            pageName = raw.optString("pageName").takeIf { it.isNotBlank() },
+            displayStyle = raw.optString("displayStyle").takeIf { it.isNotBlank() },
             imageSearchRealPos = raw.takeIf { it.has("imageSearchRealPos") }
                 ?.optInt("imageSearchRealPos"),
             rawModel = model,
@@ -230,18 +245,33 @@ object AheSearchResponseParser {
         return null
     }
 
-    private fun findArray(root: JSONObject, key: String): JSONArray? {
-        root.optJSONArray(key)?.let { return it }
-        val names = root.keys()
-        while (names.hasNext()) {
-            val value = root.opt(names.next())
-            if (value is JSONObject) {
-                findArray(value, key)?.let { return it }
+    private fun findItemArray(value: Any?): JSONArray? {
+        when (value) {
+            is JSONArray -> {
+                var candidate = false
+                for (index in 0 until value.length()) {
+                    val item = value.optJSONObject(index) ?: continue
+                    if (item.has("itemType") || item.has("tItemType") ||
+                        item.has("productId") || item.has("model") ||
+                        item.has("originItemType")) {
+                        candidate = true
+                        break
+                    }
+                }
+                if (candidate) return value
+                for (index in 0 until value.length()) {
+                    findItemArray(value.opt(index))?.let { return it }
+                }
+            }
+            is JSONObject -> {
+                val keys = value.keys()
+                while (keys.hasNext()) {
+                    findItemArray(value.opt(keys.next()))?.let { return it }
+                }
             }
         }
         return null
-    }
-}
+    }}
 
 /**
  * Product bean fields recovered from ImageSearchSimilarBeanV3.
