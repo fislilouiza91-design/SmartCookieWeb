@@ -244,6 +244,72 @@ object AheSearchResponseParser {
 }
 
 /**
+ * Product bean fields recovered from ImageSearchSimilarBeanV3.
+ * Complex fields are retained as JSON because their internal schemas have not
+ * been fully mapped; UI code must not invent a formatted price from them.
+ */
+data class AliExpressSimilarProduct(
+    val productId: String?,
+    val title: String?,
+    val image: String?,
+    val prices: Any?,
+    val evaluation: Any?,
+    val trade: Any?,
+    val p4p: JSONObject?,
+    val union: Any?,
+    val skuId: String?,
+    val trace: Any?,
+    val raw: JSONObject
+) {
+    val canOpenProduct: Boolean
+        get() = !productId.isNullOrBlank()
+
+    /** App route observed for the product header when a union payload exists. */
+    fun observedProductRoute(): String? {
+        if (!canOpenProduct) return null
+        return if (union != null && union != JSONObject.NULL) {
+            "https://m.aliexpress.com/app/aff_product_detail.html"
+        } else {
+            "https://m.aliexpress.com/s/item/$productId.html"
+        }
+    }
+
+    /** Sponsored cells carry their own clickUrl; never synthesize one. */
+    fun sponsoredClickUrl(): String? {
+        val value = p4p?.optString("clickUrl")?.takeIf { it.isNotBlank() }
+        return value
+    }
+}
+
+object AheProductAdapter {
+    @JvmStatic
+    fun adapt(item: AheListItem): AliExpressSimilarProduct? {
+        val model = item.rawModel
+        val productId = model.optString("productId").takeIf { it.isNotBlank() }
+            ?: item.productId
+            ?: return null
+        return AliExpressSimilarProduct(
+            productId = productId,
+            title = model.optString("title").takeIf { it.isNotBlank() },
+            image = model.optString("image").takeIf { it.startsWith("http://") || it.startsWith("https://") },
+            prices = model.opt("prices").takeUnless { it == null || it == JSONObject.NULL },
+            evaluation = model.opt("evaluation").takeUnless { it == null || it == JSONObject.NULL },
+            trade = model.opt("trade").takeUnless { it == null || it == JSONObject.NULL },
+            p4p = model.optJSONObject("p4p") ?: item.p4p,
+            union = model.opt("union").takeUnless { it == null || it == JSONObject.NULL },
+            skuId = model.optString("skuId").takeIf { it.isNotBlank() },
+            trace = model.opt("trace").takeUnless { it == null || it == JSONObject.NULL },
+            raw = model
+        )
+    }
+
+    @JvmStatic
+    fun adaptAll(page: AheSearchPage): List<AliExpressSimilarProduct> {
+        return page.items.mapNotNull { adapt(it) }
+    }
+}
+
+/**
  * Widget IDs confirmed in f4/d.java from the AliExpress APK.
  * Attribute/property IDs are intentionally not invented: the decompiled
  * widget setters must be inspected to map them safely.
