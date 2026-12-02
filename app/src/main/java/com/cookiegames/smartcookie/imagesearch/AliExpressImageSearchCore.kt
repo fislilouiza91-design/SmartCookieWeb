@@ -91,7 +91,7 @@ object AliExpressImageSearchProtocol {
         }
         if (environment.isLoggedIn) {
             add("userId", environment.userId)
-            add("memberSeq", environment.memberSeq)
+            add("userMemberSeq", environment.memberSeq)
         }
         add("utd_id", environment.utdId)
         add("ttid", environment.ttid)
@@ -514,16 +514,32 @@ object AheProductAdapter {
         val productId = model.optString("productId").takeIf { it.isNotBlank() }
             ?: item.productId
             ?: return null
+
+        // ImageSearchSimilarBeanV3 is nested: image.imgUrl and
+        // title.displayTitle. The old flat lookup silently returned blanks.
+        val imageObject = model.optJSONObject("image")
+        val titleObject = model.optJSONObject("title")
+        val pricesObject = model.optJSONObject("prices")
+        val imageUrl = imageObject?.optString("imgUrl")
+            ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+            ?: model.optString("image").takeIf {
+                it.startsWith("http://") || it.startsWith("https://")
+            }
+        val title = titleObject?.optString("displayTitle")
+            ?.takeIf { it.isNotBlank() }
+            ?: model.optString("title").takeIf { it.isNotBlank() }
+
         return AliExpressSimilarProduct(
             productId = productId,
-            title = model.optString("title").takeIf { it.isNotBlank() },
-            image = model.optString("image").takeIf { it.startsWith("http://") || it.startsWith("https://") },
+            title = title,
+            image = imageUrl,
             prices = model.opt("prices").takeUnless { it == null || it == JSONObject.NULL },
             evaluation = model.opt("evaluation").takeUnless { it == null || it == JSONObject.NULL },
             trade = model.opt("trade").takeUnless { it == null || it == JSONObject.NULL },
             p4p = model.optJSONObject("p4p") ?: item.p4p,
             union = model.opt("union").takeUnless { it == null || it == JSONObject.NULL },
-            skuId = model.optString("skuId").takeIf { it.isNotBlank() },
+            skuId = model.optString("skuId").takeIf { it.isNotBlank() }
+                ?: pricesObject?.optString("skuId")?.takeIf { it.isNotBlank() },
             trace = model.opt("trace").takeUnless { it == null || it == JSONObject.NULL },
             raw = model
         )
