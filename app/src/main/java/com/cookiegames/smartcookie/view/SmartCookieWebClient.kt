@@ -1047,10 +1047,67 @@ class SmartCookieWebClient(
                 return found.slice(0, 24);
             }
 
-            function skuIdFor(node) {
-                // Never pair an arbitrary gallery image with a page-level or
-                // unrelated selected SKU. The SKU must be attached to this
-                // image's own DOM branch.
+            function normalizedImageUrl(value) {
+                if (!value) return '';
+                try {
+                    var parsed = new URL(value, location.href);
+                    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+                    return (parsed.origin + parsed.pathname).toLowerCase();
+                } catch (_) { return ''; }
+            }
+
+            // AliExpress product detail data commonly contains
+            // selectSkuPriceCo.{skuId,skuStock,previewImgUrl}. Match the
+            // selected image to previewImgUrl before accepting that SKU.
+            function skuInfoForImage(image) {
+                var target = normalizedImageUrl(image);
+                if (!target) return null;
+
+                function find(value, depth) {
+                    if (!value || depth > 18) return null;
+                    if (Array.isArray(value)) {
+                        for (var a = 0; a < value.length; a++) {
+                            var arrayMatch = find(value[a], depth + 1);
+                            if (arrayMatch) return arrayMatch;
+                        }
+                        return null;
+                    }
+                    if (typeof value !== 'object') return null;
+
+                    var sku = value.selectSkuPriceCo;
+                    if (sku && sku.skuId && sku.previewImgUrl &&
+                        normalizedImageUrl(sku.previewImgUrl) === target) {
+                        return sku;
+                    }
+                    var keys = Object.keys(value);
+                    for (var k = 0; k < keys.length; k++) {
+                        var match = find(value[keys[k]], depth + 1);
+                        if (match) return match;
+                    }
+                    return null;
+                }
+
+                var globalCandidates = [window.runParams, window.__NEXT_DATA__];
+                for (var g = 0; g < globalCandidates.length; g++) {
+                    var globalMatch = find(globalCandidates[g], 0);
+                    if (globalMatch) return globalMatch;
+                }
+
+                var scripts = document.querySelectorAll('script:not([src])');
+                for (var s = 0; s < scripts.length; s++) {
+                    var source = scripts[s].textContent || '';
+                    if (source.length > 1500000 || source.indexOf('selectSkuPriceCo') < 0) continue;
+                    try {
+                        var parsed = JSON.parse(source);
+                        var scriptMatch = find(parsed, 0);
+                        if (scriptMatch) return scriptMatch;
+                    } catch (_) {}
+                }
+                return null;
+            }
+
+            function skuIdFor(node, image) {
+                // First use an ID explicitly attached to the image branch.
                 var current = node;
                 for (var depth = 0; current && depth < 7; depth++, current = current.parentElement) {
                     if (!current.getAttribute) continue;
@@ -1060,7 +1117,11 @@ class SmartCookieWebClient(
                         if (value && /^\d{5,}$/.test(value)) return value;
                     }
                 }
-                return '';
+                // Otherwise accept the product-detail SKU only when its
+                // preview image is the exact image selected in the panel.
+                var info = skuInfoForImage(image);
+                var skuId = info && String(info.skuId || '');
+                return /^\d{5,}$/.test(skuId) ? skuId : '';
             }
 
             function selectImage(item, button) {
@@ -1068,7 +1129,7 @@ class SmartCookieWebClient(
                 chosenNode = item.node;
                 Array.prototype.forEach.call(list.children, function(child) { child.classList.remove('active'); });
                 button.classList.add('active');
-                var sku = skuIdFor(chosenNode);
+                var sku = skuIdFor(chosenNode, chosenImage);
                 note.textContent = sku
                     ? 'Image selected. SKU ' + sku + ' detected. Ready to open AliExpress Find Similar.'
                     : 'Image selected, but the selected SKU ID was not exposed by this page. Select a SKU option on the product page, then try again.';
@@ -1107,7 +1168,7 @@ class SmartCookieWebClient(
             panel.querySelector('.nz-close').addEventListener('click', function() { panel.remove(); });
             go.addEventListener('click', function() {
                 if (!chosenImage) { note.textContent = 'Select a product image first.'; return; }
-                var skuId = skuIdFor(chosenNode);
+                var skuId = skuIdFor(chosenNode, chosenImage);
                 if (!skuId) {
                     note.textContent = 'SKU ID unavailable. Select a SKU option on the AliExpress product page, then retry.';
                     return;
@@ -1117,6 +1178,12 @@ class SmartCookieWebClient(
                 for (var depth = 0; current && depth < 7; depth++, current = current.parentElement) {
                     stock = current.getAttribute && (current.getAttribute('data-sku-stock') || current.getAttribute('data-stock') || '');
                     if (stock !== '') break;
+                }
+                if (stock === '') {
+                    var skuInfo = skuInfoForImage(chosenImage);
+                    if (skuInfo && skuInfo.skuStock !== undefined && skuInfo.skuStock !== null) {
+                        stock = String(skuInfo.skuStock);
+                    }
                 }
                 var osf = stock !== '' && Number(stock) < 1 ? 'app_pdp_sold_out' : 'app_pdp_buy_limit';
                 var params = new URLSearchParams({
