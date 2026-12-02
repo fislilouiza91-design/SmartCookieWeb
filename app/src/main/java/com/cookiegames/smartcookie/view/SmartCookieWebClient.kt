@@ -1002,14 +1002,26 @@ class SmartCookieWebClient(
         private const val FIND_SIMILAR_SCRIPT = """(function() {
             'use strict';
             var panelId = 'nezzer-find-similar-panel';
-            if (!document.body || document.getElementById(panelId)) return;
+            if (!document.body) return;
+
+            // A product page can be replaced inside the same WebView. Reuse the
+            // panel only for the exact same URL; otherwise discard stale UI.
+            var previousPanel = document.getElementById(panelId);
+            if (previousPanel) {
+                if (previousPanel.getAttribute('data-page-url') === location.href) return;
+                previousPanel.remove();
+            }
+            var previousStyle = document.getElementById(panelId + '-style');
+            if (previousStyle) previousStyle.remove();
 
             var style = document.createElement('style');
+            style.id = panelId + '-style';
             style.textContent = '#' + panelId + '{position:fixed;z-index:2147483000;right:12px;bottom:18px;width:min(310px,calc(100vw - 24px));padding:12px;background:#fff;color:#172033;border:1px solid #d8deea;border-radius:15px;box-shadow:0 5px 24px rgba(0,0,0,.24);font:14px Arial,sans-serif;direction:ltr}#' + panelId + ' .nz-title{font-weight:700;font-size:15px;margin:0 0 8px}#' + panelId + ' .nz-list{display:flex;gap:7px;overflow-x:auto;padding:2px 0 9px}#' + panelId + ' .nz-thumb{flex:0 0 58px;width:58px;height:58px;padding:2px;border:2px solid #d9deea;border-radius:9px;background:#fff}#' + panelId + ' .nz-thumb.active{border-color:#625bff}#' + panelId + ' img{width:100%;height:100%;object-fit:contain}#' + panelId + ' .nz-note{font-size:11px;line-height:1.45;color:#596579;margin:4px 0 8px}#' + panelId + ' .nz-go{width:100%;border:0;border-radius:10px;padding:11px;background:#625bff;color:#fff;font-weight:700;font-size:14px}#' + panelId + ' .nz-close{float:right;border:0;background:transparent;color:#596579;font-size:18px;padding:0 4px}';
             document.head.appendChild(style);
 
             var panel = document.createElement('section');
             panel.id = panelId;
+            panel.setAttribute('data-page-url', location.href);
             panel.setAttribute('aria-label', 'Nezzer Find Similar');
             panel.innerHTML = '<button class="nz-close" type="button" aria-label="Close">×</button><div class="nz-title">Find Similar on AliExpress</div><div class="nz-list"></div><div class="nz-note">Choose a product image. The selected SKU must be available on this product page.</div><button class="nz-go" type="button">Find similar products</button>';
             document.body.appendChild(panel);
