@@ -133,3 +133,12 @@ These are integration/lifecycle findings, not evidence that the authenticated MT
 - `eb.d.k(key, value, ...)` mutates the data source with `Q(key,value)` / `Z(key)` and dispatches through inherited `c(callback, true, true, false)`. `l()` handles `sortType` / `sortOrder`; `m()` and `n()` also dispatch through the inherited method.
 - `eb.d.g()` parses the response through `f().i()` into `cb.a` and forwards the result to the presenter.
 - The inherited `u9.a.c()` implementation and its MTop/GDM transport call chain were not yet recovered. Therefore the currently recorded API name and request data-source parameters do not by themselves prove the final gateway URL, appKey, signature, headers or exact request envelope.
+
+
+## Find Similar button and JavaScript parser correction (2026-12-02)
+
+- The WebView helper's injected JavaScript is stored in a Kotlin raw triple-quoted string. Regex literals inside that raw string must use JavaScript single-backslash escapes (for example, `/\\d+/` in the Kotlin source), not doubled backslashes intended for an ordinary escaped Kotlin string.
+- A source review found doubled backslashes in the injected regex literals for JSON detection, SKU IDs, stock and product-path parsing. In particular, the product-path regex could make the entire injected script fail to parse, preventing panel setup and the button listener from running. Those regexes were corrected in commit `624ad0dba4d4d268d001a91d850d282086212ed5`.
+- The click handler now attempts the observed `/imagesearch/similarpop.html` route with the selected image and productId even when SKU is not exposed. It omits skuId rather than fabricating one. This is a route attempt only; AliExpress may still require a valid SKU/session and it does not implement the MTop results API.
+- The panel's thumbnail list is explicitly a set of images collected from the current product page. It is not a list of similar-product search results. Real results require the authenticated MTop request and result renderer described above; do not label gallery thumbnails as search results.
+- Build verification for the regex correction is tracked in GitHub Actions run 46857624049.
