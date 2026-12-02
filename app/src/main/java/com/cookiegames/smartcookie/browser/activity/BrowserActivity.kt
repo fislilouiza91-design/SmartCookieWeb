@@ -1162,6 +1162,7 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
         val height = displayMetrics.heightPixels
 
         currentTabView = view
+        updateNezzerHomeChrome(tabsManager.currentTab?.url)
 
         view.requestFocus()
 
@@ -1617,7 +1618,19 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
     @ColorInt
     override fun getUiColor(): Int = currentUiColor
 
+    /**
+     * Show the dedicated Nezzer search page without browser chrome.
+     * Keep the browser controls available whenever a real website is open.
+     */
+    private fun updateNezzerHomeChrome(url: String?) {
+        val isNezzerHome = url?.substringBefore('#')?.substringBefore('?')?.endsWith("/homepage.html") == true
+        toolbar_layout.visibility = if (isNezzerHome) GONE else VISIBLE
+        findViewById<BottomNavigationView>(R.id.bottom_navigation)?.visibility =
+                if (isNezzerHome || !userPreferences.navbar) GONE else VISIBLE
+    }
+
     override fun updateUrl(url: String?, isLoading: Boolean) {
+        updateNezzerHomeChrome(url)
         if(!isIncognito()){
             saveOpenTabs()
         }
