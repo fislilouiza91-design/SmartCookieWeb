@@ -247,20 +247,13 @@ data class ImageSearchPagingState(
         } else null
     }
 
-    fun nextPage(previousPageWasCached: Boolean, nextStreamId: String? = streamId): ImageSearchPagingState? {
-        if (previousPageWasCached && pageNumber == 1) return copy(
-            pageNumber = pageNumber + 1,
-            isNew = false,
-            isCache = false,
-            streamId = nextStreamId
-        )
+    fun nextPage(previousPageWasCached: Boolean, nextStreamId: String? = streamId): ImageSearchPagingState {
         return copy(
             pageNumber = pageNumber + 1,
             isNew = false,
             isCache = false,
-            streamId = nextStreamId
+            streamId = if (previousPageWasCached) null else nextStreamId
         )
-    }
 }
 
 /**
