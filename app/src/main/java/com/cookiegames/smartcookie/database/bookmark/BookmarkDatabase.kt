@@ -42,8 +42,7 @@ class BookmarkDatabase @Inject constructor(
             "${DatabaseUtils.sqlEscapeString(KEY_TITLE)} TEXT," +
             "${DatabaseUtils.sqlEscapeString(KEY_FOLDER)} TEXT," +
             "${DatabaseUtils.sqlEscapeString(KEY_POSITION)} INTEGER," +
-            "${DatabaseUtils.sqlEscapeString(KEY_CREATED)} INTEGER"
-            ')'
+            "${DatabaseUtils.sqlEscapeString(KEY_CREATED)} INTEGER)"
         db.execSQL(createBookmarkTable)
     }
 
