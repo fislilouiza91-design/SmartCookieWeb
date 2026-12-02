@@ -1279,12 +1279,34 @@ class SmartCookieWebClient(
                 if (productMatch) params.set('productId', productMatch[1]);
                 if (skuId) params.set('skuId', skuId);
 
+                var targetUrl = 'https://m.aliexpress.com/imagesearch/similarpop.html?' + params.toString();
                 note.textContent = skuId
                     ? 'Opening AliExpress Find Similar for SKU ' + skuId + '…'
-                    : 'SKU is hidden by this page. Trying AliExpress image search with the selected image and product ID…';
-                go.disabled = true;
+                    : 'SKU is hidden by this page. Trying image search with the selected image and product ID…';
+
+                // Do not disable the control before navigation: WebView page scripts
+                // can cancel or defer navigation, leaving a permanently inert button.
+                go.disabled = false;
                 go.textContent = 'Opening AliExpress…';
-                location.href = 'https://m.aliexpress.com/imagesearch/similarpop.html?' + params.toString();
+                try {
+                    window.location.assign(targetUrl);
+                } catch (navigationError) {
+                    note.textContent = 'Could not open AliExpress search: ' +
+                        String(navigationError && navigationError.message || navigationError);
+                    go.textContent = 'Find similar products';
+                }
+                // Some AliExpress SPA pages intercept location changes. Keep a visible
+                // fallback link so the user can still open the exact generated route.
+                var fallback = panel.querySelector('.nz-open-fallback');
+                if (!fallback) {
+                    fallback = document.createElement('a');
+                    fallback.className = 'nz-open-fallback';
+                    fallback.style.cssText = 'display:block;margin-top:8px;text-align:center;color:#5148d8;word-break:break-all;font-size:11px';
+                    fallback.textContent = 'Open AliExpress image search';
+                    panel.appendChild(fallback);
+                }
+                fallback.href = targetUrl;
+                fallback.target = '_self';
             });
 
             renderImages();
