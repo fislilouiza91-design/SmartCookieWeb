@@ -96,9 +96,15 @@ data class FindSimilarRoute(
                 is String -> runCatching { JSONObject(recommendValue) }.getOrNull()
                 else -> null
             }
+            val stockValue = sku?.opt("skuStock")
+            val parsedStock = when (stockValue) {
+                is Number -> stockValue.toInt()
+                is String -> stockValue.toIntOrNull()
+                else -> null
+            }
             return FindSimilarRoute(
                 skuId = sku?.optString("skuId")?.takeIf { it.isNotBlank() && it != "null" },
-                skuStock = sku?.takeIf { it.has("skuStock") }?.optInt("skuStock"),
+                skuStock = parsedStock,
                 previewImgUrl = sku?.optString("previewImgUrl")
                     ?.takeIf { it.isNotBlank() && it != "null" } ?: fallbackImageUrl,
                 defaultImageUrl = detail?.optString("defaultImageUrl")
