@@ -45,3 +45,11 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace assembleScMainDebug
+
+      - name: Upload unsigned debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartCookieWeb-ScMain-Debug-APK
+          path: app/build/outputs/apk/scMain/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
