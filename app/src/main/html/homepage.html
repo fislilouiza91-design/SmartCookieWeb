@@ -65,7 +65,7 @@ document.getElementById('lensUploadGuide').addEventListener('click',async()=>{if
  const gallery=document.createElement('div'); gallery.id='imageGallery'; gallery.setAttribute('aria-label','Selected product images');
  preview.insertAdjacentElement('afterend',gallery);
  const bridge=document.createElement('div'); bridge.id='similarBridge'; bridge.className='result-card';
- bridge.innerHTML='<h3>AliExpress Find Similar</h3><p class="note" id="similarNote">Select an image and provide its AliExpress product link to prepare the in-app similar-products page. A local image file is not uploaded automatically.</p><button type="button" id="openSimilar">Open AliExpress similar-products page</button>';
+ bridge.innerHTML='<h3>AliExpress Find Similar</h3><p class="note" id="similarNote">A local image cannot be sent to the AliExpress SKU search route by this page. Open the product page below, select a product image or SKU, then use the Find Similar panel added to that product page.</p><button type="button" id="openSimilar">Open product page and find similar</button>';
  document.getElementById('imageResults').appendChild(bridge);
  let chosen=[],active=0,requestToken=0,urls=[];
  input.multiple=true;
@@ -101,19 +101,18 @@ document.getElementById('lensUploadGuide').addEventListener('click',async()=>{if
    const info=productIdFrom(document.getElementById('productUrl').value.trim());
    if(!info)return;
    bridge.style.display='block';document.getElementById('imageResults').style.display='block';
-   document.getElementById('similarNote').textContent='Product '+info.id+' recognized. The AliExpress route can be opened, but this does not yet submit a local image or guarantee returned results.';
+   document.getElementById('similarNote').textContent='Product '+info.id+' recognized. Open its page in SmartCookieWeb; the Find Similar panel will collect product images and the selected SKU from that page.';
    const button=document.getElementById('openSimilar');
    button.onclick=()=>{
      if(token!==requestToken)return;
-     const q=new URLSearchParams({isSimilarPage:'true',subScenario:'slide_find_similar',productId:info.id});
-     window.open('https://m.aliexpress.com/imagesearch/similarpop.html?'+q.toString(),'_blank','noopener');
+     window.open(info.url,'_blank','noopener');
    };
+   document.getElementById('aeImage').href=info.url;
  });
  clear.addEventListener('click',()=>{requestToken++;revoke();chosen=[];active=0;selectedImageFile=null;selectedImageDetails='';imageInfo.style.display='none';gallery.replaceChildren();bridge.style.display='none';});
  document.getElementById('openSimilar').addEventListener('click',()=>{
    const info=productIdFrom(document.getElementById('productUrl').value.trim());if(!info){status.textContent='Enter a valid AliExpress product link first.';return;}
-   const q=new URLSearchParams({isSimilarPage:'true',subScenario:'slide_find_similar',productId:info.id});
-   window.open('https://m.aliexpress.com/imagesearch/similarpop.html?'+q.toString(),'_blank','noopener');
+   window.open(info.url,'_blank','noopener');
  });
 })();
 </script></body></html>
