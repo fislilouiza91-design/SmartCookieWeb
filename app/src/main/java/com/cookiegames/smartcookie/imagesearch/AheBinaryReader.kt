@@ -1,8 +1,5 @@
 package com.cookiegames.smartcookie.imagesearch
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-
 /**
  * Bounds-checked reader for the primitive operations recovered from AliExpress
  * q5/b.java. The APK uses big-endian primitive reads.
