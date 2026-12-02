@@ -22,8 +22,9 @@ data class FindSimilarRoute(
         get() = previewImgUrl?.takeIf { it.isNotBlank() }
             ?: defaultImageUrl?.takeIf { it.isNotBlank() }
 
+    /** Unknown stock is not proof that the SKU is sold out. */
     val isSoldOut: Boolean
-        get() = (skuStock ?: 0) < 1
+        get() = skuStock?.let { it < 1 } == true
 
     val osf: String
         get() = if (isSoldOut) "app_pdp_sold_out" else "app_pdp_buy_limit"
