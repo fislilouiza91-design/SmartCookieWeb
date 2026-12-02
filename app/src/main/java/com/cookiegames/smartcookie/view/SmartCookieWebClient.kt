@@ -1098,7 +1098,7 @@ class SmartCookieWebClient(
                     // Some product globals wrap their detail payload as a JSON string.
                     // Parse only bounded object/array strings; never evaluate script text.
                     if (typeof value === 'string') {
-                        if (value.length > 0 && value.length <= 1500000 && /^[\\s]*[\\[{]/.test(value)) {
+                        if (value.length > 0 && value.length <= 1500000 && /^[\s]*[\[{]/.test(value)) {
                             try { return find(JSON.parse(value), depth + 1); } catch (_) {}
                         }
                         return null;
