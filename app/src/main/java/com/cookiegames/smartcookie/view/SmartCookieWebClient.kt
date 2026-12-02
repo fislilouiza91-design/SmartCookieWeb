@@ -1034,13 +1034,30 @@ class SmartCookieWebClient(
 
             function imageUrl(img) {
                 if (!img) return '';
-                var value = img.currentSrc || img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-lazy');
-                if (!value || value.indexOf('data:') === 0) return '';
-                try {
-                    var parsed = new URL(value, location.href);
-                    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
-                    return parsed.href;
-                } catch (_) { return ''; }
+                // AliExpress lazy-loads gallery images through data-* attributes.
+                // A transparent data: placeholder in src/currentSrc must not hide
+                // the real URL stored in a later candidate.
+                var candidates = [
+                    img.currentSrc,
+                    img.getAttribute('src'),
+                    img.getAttribute('data-src'),
+                    img.getAttribute('data-lazy'),
+                    img.getAttribute('data-original'),
+                    img.getAttribute('data-ks-lazyload')
+                ];
+                for (var i = 0; i < candidates.length; i++) {
+                    var value = candidates[i];
+                    if (!value || /^data:/i.test(value)) continue;
+                    try {
+                        var parsed = new URL(value, location.href);
+                        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
+                        // Skip a known tiny placeholder so a later lazy URL can win.
+                        if ((value === img.currentSrc || value === img.getAttribute('src')) &&
+                            img.naturalWidth > 0 && img.naturalWidth < 75) continue;
+                        return parsed.href;
+                    } catch (_) {}
+                }
+                return '';
             }
 
             function collectImages() {
