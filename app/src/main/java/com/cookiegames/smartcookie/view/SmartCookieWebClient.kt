@@ -856,9 +856,11 @@ class SmartCookieWebClient(
 
         val headers = smartCookieView.requestHeaders
 
-        // The Find Similar flow must stay inside this WebView. Do not hand the
-        // AliExpress image-search route to external-app/intent resolution.
-        if (isAliExpressSimilarSearchUrl(url)) {
+        // Nezzer's Check link must open AliExpress product details in this
+        // WebView so onPageFinished can inject the Find Similar panel.
+        // The image-search route must also stay here. Do not let generic
+        // intent/app resolution intercept either navigation.
+        if (isAliExpressProductPage(url) || isAliExpressSimilarSearchUrl(url)) {
             return continueLoadingUrl(view, url, headers)
         }
 
