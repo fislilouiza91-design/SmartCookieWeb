@@ -51,9 +51,9 @@ photo.addEventListener('change',()=>{const f=photo.files&&photo.files[0];if(!f)r
 clear.addEventListener('click',()=>{photo.value='';preview.removeAttribute('src');preview.style.display='none';clear.style.display='none';document.getElementById('imageResults').style.display='none';status.textContent='';});
 document.getElementById('checkLink').addEventListener('click',()=>{const raw=document.getElementById('productUrl').value.trim();status.textContent='';document.getElementById('linkResults').style.display='none';if(!raw){status.textContent=t.enterLink;return;}try{const u=new URL(raw);if(!/(^|\.)aliexpress\.(com|us|ru|com\.tr)$/.test(u.hostname)){status.textContent=t.domainError;return;}const match=u.pathname.match(/(?:\/item\/|\/i\/)(\d+)(?:\.html)?/)||u.search.match(/[?&](?:productId|itemId|product_id)=(\d+)/);if(match){const id=match[1];status.textContent=t.productFound+id;document.getElementById('productSummary').textContent=t.productFound+id;document.getElementById('openProduct').href=u.href;document.getElementById('searchId').href='https://www.aliexpress.com/wholesale?SearchText='+encodeURIComponent(id);document.getElementById('linkResults').style.display='block';document.getElementById('imageResults').style.display='none';}else status.textContent=t.noId;}catch(e){status.textContent=t.invalid;}});
 // Local image inspection and hand-off helper (no image is uploaded by this page).
-const imageInfo=document.getElementById('imageInfo'),imageMeta=document.getElementById('imageMeta');let selectedImageDetails='';
-document.getElementById('photo').addEventListener('change',()=>{const f=document.getElementById('photo').files?.[0];if(!f)return;const img=document.getElementById('preview');img.onload=()=>{selectedImageDetails='File: '+f.name+'\\nType: '+f.type+'\\nSize: '+Math.round(f.size/1024)+' KB\\nDimensions: '+img.naturalWidth+' x '+img.naturalHeight+' px';imageMeta.textContent=selectedImageDetails.replaceAll('\\n',' · ');imageInfo.style.display='block';};});
-document.getElementById('lensUploadGuide').addEventListener('click',()=>{window.open('https://lens.google.com/','_blank','noopener');});document.getElementById('copyImageNote').addEventListener('click',()=>{if(selectedImageDetails)navigator.clipboard?.writeText(selectedImageDetails);});
+const imageInfo=document.getElementById('imageInfo'),imageMeta=document.getElementById('imageMeta');let selectedImageDetails='',selectedImageFile=null;
+document.getElementById('photo').addEventListener('change',()=>{const f=document.getElementById('photo').files?.[0];if(!f)return;selectedImageFile=f;const img=document.getElementById('preview');img.onload=()=>{selectedImageDetails='File: '+f.name+'\\nType: '+f.type+'\\nSize: '+Math.round(f.size/1024)+' KB\\nDimensions: '+img.naturalWidth+' x '+img.naturalHeight+' px';imageMeta.textContent=selectedImageDetails.replaceAll('\\n',' · ');imageInfo.style.display='block';};});
+document.getElementById('lensUploadGuide').addEventListener('click',async()=>{if(!selectedImageFile){status.textContent=t.enterLink;return;}try{if(navigator.canShare&&navigator.share&&navigator.canShare({files:[selectedImageFile]})){await navigator.share({files:[selectedImageFile],title:'Find similar products',text:'Search for products similar to this image.'});return;}window.open('https://lens.google.com/','_blank','noopener');status.textContent='Your browser cannot share the image directly. In Google Lens, use the image upload button and select the same photo.';}catch(error){if(error&&error.name!=='AbortError')status.textContent='Image sharing was not completed. You can still open Google Lens and upload the selected photo manually.';}});document.getElementById('copyImageNote').addEventListener('click',()=>{if(selectedImageDetails)navigator.clipboard?.writeText(selectedImageDetails);});
 
 /* Find Similar: multi-image selection and safe AliExpress hand-off.
    Local files stay on-device; no fake result cards or silent third-party upload. */
@@ -76,7 +76,7 @@ document.getElementById('lensUploadGuide').addEventListener('click',()=>{window.
      const url=URL.createObjectURL(file); urls.push(url);
      const b=document.createElement('button');b.type='button';b.className='image-thumb'+(index===active?' active':'');b.setAttribute('aria-label','Select image '+(index+1));
      const img=document.createElement('img');img.src=url;img.alt='Product image '+(index+1);b.appendChild(img);
-     b.addEventListener('click',()=>{active=index;draw();const selected=chosen[active];const p=URL.createObjectURL(selected);preview.src=p;preview.style.display='block';});
+     b.addEventListener('click',()=>{active=index;selectedImageFile=chosen[active];draw();const selected=chosen[active];const p=URL.createObjectURL(selected);preview.src=p;preview.style.display='block';const image= new Image();image.onload=()=>{selectedImageDetails='File: '+selected.name+'\\nType: '+selected.type+'\\nSize: '+Math.round(selected.size/1024)+' KB\\nDimensions: '+image.naturalWidth+' x '+image.naturalHeight+' px';imageMeta.textContent=selectedImageDetails.replaceAll('\\n',' · ');};image.src=p;});
      gallery.appendChild(b);
    });
  }
@@ -88,7 +88,7 @@ document.getElementById('lensUploadGuide').addEventListener('click',()=>{window.
  input.addEventListener('change',()=>{
    const files=Array.from(input.files||[]).filter(f=>f.type.startsWith('image/'));
    if(!files.length)return;
-   revoke();chosen=files;active=0;draw();
+   revoke();chosen=files;active=0;selectedImageFile=chosen[0];draw();
    const f=chosen[0],u=URL.createObjectURL(f);preview.src=u;preview.style.display='block';
    document.getElementById('imageInfo').style.display='block';
    bridge.style.display='block';document.getElementById('imageResults').style.display='block';
@@ -109,7 +109,7 @@ document.getElementById('lensUploadGuide').addEventListener('click',()=>{window.
      window.open('https://m.aliexpress.com/imagesearch/similarpop.html?'+q.toString(),'_blank','noopener');
    };
  });
- clear.addEventListener('click',()=>{requestToken++;revoke();chosen=[];active=0;gallery.replaceChildren();bridge.style.display='none';});
+ clear.addEventListener('click',()=>{requestToken++;revoke();chosen=[];active=0;selectedImageFile=null;selectedImageDetails='';imageInfo.style.display='none';gallery.replaceChildren();bridge.style.display='none';});
  document.getElementById('openSimilar').addEventListener('click',()=>{
    const info=productIdFrom(document.getElementById('productUrl').value.trim());if(!info){status.textContent='Enter a valid AliExpress product link first.';return;}
    const q=new URLSearchParams({isSimilarPage:'true',subScenario:'slide_find_similar',productId:info.id});
