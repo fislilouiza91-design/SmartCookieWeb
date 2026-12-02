@@ -30,7 +30,9 @@ android {
 
     signingConfigs {
         stableRelease {
-            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "")
+            // A release keystore is supplied by CI for release builds. Keep
+        // Gradle configuration valid for unsigned debug builds as well.
+        storeFile file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "${rootDir}/debug.keystore")
             storePassword System.getenv("KEYSTORE_PASSWORD")
             keyAlias System.getenv("KEY_ALIAS")
             keyPassword System.getenv("KEY_PASSWORD")
