@@ -123,6 +123,65 @@ data class MtopCallSpec(
     }
 }
 
+/**
+ * The APK's app-specific signing algorithm and appKey were not reconstructed.
+ * Callers must provide values obtained from a legitimate authenticated app
+ * session; this encoder never manufactures a signature.
+ */
+data class MtopSignedFields(
+    val appKey: String,
+    val timestamp: String,
+    val signature: String
+) {
+    fun validate() {
+        require(appKey.isNotBlank()) { "MTop appKey is required" }
+        require(timestamp.isNotBlank()) { "MTop timestamp is required" }
+        require(signature.isNotBlank()) { "A valid app-generated MTop signature is required" }
+    }
+}
+
+data class PreparedMtopRequest(
+    val url: String,
+    val headers: Map<String, String>,
+    val formFields: Map<String, String>
+) {
+    fun encodeFormBody(): String {
+        return formFields.entries.joinToString("&") { entry ->
+            java.net.URLEncoder.encode(entry.key, "UTF-8") + "=" +
+                    java.net.URLEncoder.encode(entry.value, "UTF-8")
+        }
+    }
+}
+
+object MtopRequestEncoder {
+    @JvmStatic
+    fun prepare(
+        call: MtopCallSpec,
+        context: AuthenticatedMtopContext,
+        signed: MtopSignedFields
+    ): PreparedMtopRequest {
+        call.validate(context)
+        signed.validate()
+
+        val data = JSONObject()
+        call.parameters.forEach { (key, value) -> data.put(key, value) }
+
+        val form = linkedMapOf(
+            "api" to call.api,
+            "v" to call.version,
+            "appKey" to signed.appKey,
+            "t" to signed.timestamp,
+            "sign" to signed.signature,
+            "data" to data.toString()
+        )
+        val headers = LinkedHashMap<String, String>()
+        headers["Cookie"] = context.cookieHeader
+        context.extraHeaders.forEach { (key, value) -> headers[key] = value }
+
+        return PreparedMtopRequest(context.gatewayUrl, headers, form)
+    }
+}
+
 data class AhePageInfo(
     val finished: Boolean?,
     val raw: JSONObject
