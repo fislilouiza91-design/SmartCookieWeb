@@ -1095,6 +1095,14 @@ class SmartCookieWebClient(
 
                 function find(value, depth) {
                     if (!value || depth > 18) return null;
+                    // Some product globals wrap their detail payload as a JSON string.
+                    // Parse only bounded object/array strings; never evaluate script text.
+                    if (typeof value === 'string') {
+                        if (value.length > 0 && value.length <= 1500000 && /^[\\s]*[\\[{]/.test(value)) {
+                            try { return find(JSON.parse(value), depth + 1); } catch (_) {}
+                        }
+                        return null;
+                    }
                     if (Array.isArray(value)) {
                         for (var a = 0; a < value.length; a++) {
                             var arrayMatch = find(value[a], depth + 1);
