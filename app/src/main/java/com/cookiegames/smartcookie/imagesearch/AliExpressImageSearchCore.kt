@@ -271,7 +271,8 @@ object AheSearchResponseParser {
             }
         }
         return null
-    }}
+    }
+}
 
 /**
  * Product bean fields recovered from ImageSearchSimilarBeanV3.
