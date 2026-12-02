@@ -15,6 +15,8 @@ buildscript {
 allprojects {
     repositories {
         google()
+        // JCenter-era dependencies used by this legacy app are mirrored here.
+        maven { url "https://maven.aliyun.com/repository/jcenter" }
         jcenter()
         mavenCentral()
         maven { url "https://jitpack.io" }
