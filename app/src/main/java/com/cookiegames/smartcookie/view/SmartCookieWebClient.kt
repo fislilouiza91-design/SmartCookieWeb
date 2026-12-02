@@ -1084,8 +1084,12 @@ class SmartCookieWebClient(
                     : 'Image selected, but the selected SKU ID was not exposed by this page. Select a SKU option on the product page, then try again.';
             }
 
+            var lastImageSignature = '';
             function renderImages() {
                 var items = collectImages();
+                var signature = items.map(function(item) { return item.src; }).join('|');
+                if (signature === lastImageSignature) return;
+                lastImageSignature = signature;
                 list.replaceChildren();
                 items.forEach(function(item, index) {
                     var button = document.createElement('button');
@@ -1099,8 +1103,15 @@ class SmartCookieWebClient(
                     button.addEventListener('click', function() { selectImage(item, button); });
                     list.appendChild(button);
                 });
-                if (items.length && !chosenImage) selectImage(items[0], list.firstElementChild);
-                if (!items.length) note.textContent = 'No product images were detected yet. Scroll the product gallery and reopen this panel.';
+                if (items.length) {
+                    var previousIndex = items.findIndex(function(item) { return item.src === chosenImage; });
+                    var activeIndex = previousIndex >= 0 ? previousIndex : 0;
+                    selectImage(items[activeIndex], list.children[activeIndex]);
+                } else {
+                    chosenImage = '';
+                    chosenNode = null;
+                    note.textContent = 'No product images were detected yet. Scroll the product gallery and reopen this panel.';
+                }
             }
 
             panel.querySelector('.nz-close').addEventListener('click', function() { panel.remove(); });
@@ -1132,7 +1143,7 @@ class SmartCookieWebClient(
             if (window.MutationObserver) {
                 var observer = new MutationObserver(function() {
                     if (!document.getElementById(panelId)) { observer.disconnect(); return; }
-                    if (!chosenImage) renderImages();
+                    renderImages();
                 });
                 observer.observe(document.body, {childList:true,subtree:true});
                 setTimeout(function() { observer.disconnect(); }, 20000);
