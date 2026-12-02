@@ -272,10 +272,16 @@ class BrowserPresenter(
      * BrowserActivity is destroyed so that we don't leak any memory.
      */
     fun shutdown() {
-        //TODO: Fix a crash when this is called!
-        //onTabChanged(null)
+        // Stop pending tab creation before releasing the tabs and their WebViews.
         tabsModel.cancelPendingWork()
         sslStateSubscription?.dispose()
+        sslStateSubscription = null
+
+        // Each SmartCookieView owns Rx subscriptions and a WebView tied to the Activity.
+        // Destroy every tab so those subscriptions are disposed before the Activity is collected.
+        tabsModel.shutdown()
+        currentTab = null
+        intented = null
     }
 
     /**
