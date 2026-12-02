@@ -679,7 +679,7 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
         override fun onFocusChange(v: View, hasFocus: Boolean) {
             val currentView = tabsManager.currentTab
-            if (currentView?.url!!.contains("data:text/html;charset=utf-8")) {
+            if (currentView?.url?.contains("data:text/html;charset=utf-8") == true) {
 
             } else if (!hasFocus && currentView != null) {
                 setIsLoading(currentView.progress < 100)
