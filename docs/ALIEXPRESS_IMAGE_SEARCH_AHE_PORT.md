@@ -110,8 +110,16 @@ A source-level review of `SmartCookieWebClient.onPageFinished()` and the injecte
 - Some product-page globals may wrap their detail object as a JSON string. The helper now parses only bounded strings that begin with a JSON object or array, without evaluating page scripts; malformed or oversized values are ignored.
 - Lazy-loaded product images can expose a transparent `data:` placeholder in `src` or `currentSrc` while the actual image URL is stored in a `data-*` attribute. The helper now tries the known AliExpress lazy-image attributes instead of stopping at the placeholder, and skips a known tiny loaded placeholder.
 - Image-to-SKU URL matching now normalizes the host name but preserves the URL path's original case. URL paths can be case-sensitive; lowercasing the whole path could incorrectly equate different image resources. Query strings are still ignored for matching resized variants of the same path.
-- Product-detail JSON may also expose `recommendInfo.recommendParam4SoldOut` and `recommendInfo.recommendParam4PurchaseLimitation`. `FindSimilarRoute` preserves these maps separately, but the APK evidence currently does not establish whether they belong in the popup URL, an intent/Bundle, or a later request. The WebView helper therefore does not serialize them into guessed query parameters.
+- `t70.c.a(params)` selects `recommendParam4SoldOut` when stock is below one, otherwise `recommendParam4PurchaseLimitation`. The `SkuUnavailableFindSimilarDialogFragment` stores the route parameters as `arg_route_params`; its action uses both the selected recommendation map and `t70.c.c(params)` before navigation. These recommendation maps are separate from the observed popup URL query string.
 - The selected SKU remains deliberately strict: an image is not enough by itself. The helper must find a valid SKU ID, and the product-detail JSON fallback accepts a SKU only when its `previewImgUrl` matches the chosen image. Missing stock is not treated as proof of sold-out status.
 - Opening the verified mobile route in the browser does not transfer the AliExpress Android app's authenticated session. The WebView must already have the required AliExpress cookies, or the route may ask the user to sign in.
 
 These are integration/lifecycle findings, not evidence that the authenticated MTop search API or AHE renderer is complete.
+
+## Requester call-chain detail recovered from prior DEX review
+
+- `ImageSearchV3Presenter.C` is an `eb.d` instance; `eb.d` is `ImageSearchRequester`, extending `u9.a<..., cb.a>` (source observed under `output/classes1/sources/eb/d.java`).
+- `eb.d.f()` lazily creates `ImageSearchDataSourceV3` (`presenter.b`) using the search-view adapter, page and presenter state.
+- `eb.d.k(key, value, ...)` mutates the data source with `Q(key,value)` / `Z(key)` and dispatches through inherited `c(callback, true, true, false)`. `l()` handles `sortType` / `sortOrder`; `m()` and `n()` also dispatch through the inherited method.
+- `eb.d.g()` parses the response through `f().i()` into `cb.a` and forwards the result to the presenter.
+- The inherited `u9.a.c()` implementation and its MTop/GDM transport call chain were not yet recovered. Therefore the currently recorded API name and request data-source parameters do not by themselves prove the final gateway URL, appKey, signature, headers or exact request envelope.
