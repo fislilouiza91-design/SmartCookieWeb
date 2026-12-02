@@ -70,3 +70,8 @@ inline fun Element.p(clazz: String, id: String? = null, build: Element.() -> Uni
     appendChild(element)
     build(element)
 }
+
+/** Apply a mutation only when the requested element exists in the supplied HTML. */
+inline fun Element.idIfPresent(string: String, build: Element.() -> Unit): Element? {
+    return getElementById(string)?.also(build)
+}
