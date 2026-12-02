@@ -51,6 +51,30 @@ data class FindSimilarRoute(
         return builder.build().toString()
     }
 
+    /**
+     * Strict route for callers that are about to launch the popup. The legacy
+     * toUrl() remains available for inspecting partial product-detail data.
+     */
+    fun toValidatedUrl(): String? {
+        val sku = skuId?.takeIf { it.matches(Regex("\\d{5,}")) } ?: return null
+        val image = imageUrl?.takeIf {
+            it.startsWith("https://", ignoreCase = true) ||
+                    it.startsWith("http://", ignoreCase = true)
+        } ?: return null
+        return Uri.parse(BASE_URL).buildUpon()
+            .appendQueryParameter("isSimilarPage", "true")
+            .appendQueryParameter("subScenario", "skuOutOfStock")
+            .appendQueryParameter("skuId", sku)
+            .appendQueryParameter("osf", osf)
+            .appendQueryParameter("image", image)
+            .apply {
+                sourceType?.takeIf { it.isNotBlank() }?.let {
+                    appendQueryParameter("sourceType", it)
+                }
+            }
+            .build().toString()
+    }
+
     companion object {
         const val BASE_URL = "https://m.aliexpress.com/imagesearch/similarpop.html"
 
