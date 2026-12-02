@@ -412,7 +412,10 @@ class SmartCookieWebClient(
 
                 view.loadDataWithBaseURL(null, Utils.buildErrorPage(color, title, error, reload, false), "text/html; charset=utf-8", "UTF-8", null)
                 view.invalidate()
-                view.settings.javaScriptEnabled = userPreferences.javaScriptEnabled
+                // The local Nezzer search page needs JavaScript for its Check link action.
+        // Preserve the user's JavaScript preference on all external websites.
+        val isNezzerSearchHome = url.contains(BuildConfig.APPLICATION_ID + "/files/homepage.html")
+        view.settings.javaScriptEnabled = userPreferences.javaScriptEnabled || isNezzerSearchHome
             }
 
 
