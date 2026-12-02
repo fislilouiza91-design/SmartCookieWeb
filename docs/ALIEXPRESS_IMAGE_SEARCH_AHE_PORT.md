@@ -142,3 +142,17 @@ These are integration/lifecycle findings, not evidence that the authenticated MT
 - The click handler now attempts the observed `/imagesearch/similarpop.html` route with the selected image and productId even when SKU is not exposed. It omits skuId rather than fabricating one. This is a route attempt only; AliExpress may still require a valid SKU/session and it does not implement the MTop results API.
 - The panel's thumbnail list is explicitly a set of images collected from the current product page. It is not a list of similar-product search results. Real results require the authenticated MTop request and result renderer described above; do not label gallery thumbnails as search results.
 - Build verification for the regex correction is tracked in GitHub Actions run 46857624049.
+
+
+## Additional exact MTop transport structure recovered from Nezzer_18 (2026-12-02)
+
+The decompiled source repository contains the concrete request-wrapper chain used by the image-search data source:
+
+- `ImageSearchDataSourceV3` (`com.alibaba.aliexpress.android.search.image.presenter.b`) extends `ia.a`.
+- `ia.a.a()` constructs the outer request map and serializes the search-parameter map into the single outer key `params`: `map.put("params", JSON.toJSONString(map2))`.
+- The image-search data source fills that inner map with the image-search scene and device/session context, then page, pageSize, `selectedStyleTab`, `supportNJ`, conditional `dayFloorFatigue`, and conditional `streamId`.
+- Its concrete network adapter is `eb.a`, which supplies MTop API `mtop.relationrecommend.aliexpressrecommend.recommend`, version `1.0`, and tag `AeRecommend`.
+- The adapter chain wraps the inner parameter map as MTop `data={"params":"{...}"}`; it is **not** a flat JSON object of search parameters. `MtopRequestEncoder` now emits this nested envelope.
+- `os_version` and `app_client_v` are added by `zd0.a.a()`. The telemetry `appId=19587` remains only a missing-parameter diagnostic value and is not emitted as a fabricated API credential.
+
+This resolves the request's JSON envelope and adapter identity, but does not recover the live MTop gateway configuration, appKey, timestamp/signature generation, or the required authenticated session/security headers. The app still cannot make a valid signed request without those values. It also does not recover the exact runtime image-search extras passed from the activity into the data source, nor the full AHE rendering implementation.
