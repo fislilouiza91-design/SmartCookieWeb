@@ -91,7 +91,11 @@ function checkAliExpressLink(){
   document.getElementById('searchId').href='https://www.aliexpress.com/wholesale?SearchText='+encodeURIComponent(info.id);
   document.getElementById('aeImage').href=info.url;
   results.style.display='block';
-  statusElement.textContent=t.productFound+info.id+t.needsEngine;
+  statusElement.textContent='Product '+info.id+' recognized. Opening its AliExpress page…';
+  // Continue to the product page so the native WebView can inject the
+  // Find Similar panel after AliExpress finishes loading.
+  // Keep the visible Open product link as a fallback if navigation is blocked.
+  window.location.assign(info.url);
  }catch(error){
   statusElement.textContent='Check link failed: '+String(error&&error.message||error);
  }
