@@ -1246,37 +1246,44 @@ class SmartCookieWebClient(
 
             panel.querySelector('.nz-close').addEventListener('click', function() { panel.remove(); });
             go.addEventListener('click', function() {
-                if (!chosenImage) { note.textContent = 'Select a product image first.'; return; }
-                var skuId = skuIdFor(chosenNode, chosenImage);
-                if (!skuId) {
-                    note.textContent = 'SKU ID unavailable. Select a SKU option on the AliExpress product page, then retry.';
+                if (!chosenImage) {
+                    note.textContent = 'Select a product image first.';
                     return;
                 }
+
+                // Prefer the exact SKU, but do not leave the button inert when a
+                // regional product page hides SKU identifiers. Try the image route
+                // with product context and omit SKU rather than inventing one.
+                var skuId = skuIdFor(chosenNode, chosenImage);
                 var stock = '';
                 var current = chosenNode;
                 for (var depth = 0; current && depth < 7; depth++, current = current.parentElement) {
                     stock = current.getAttribute && (current.getAttribute('data-sku-stock') || current.getAttribute('data-stock') || '');
                     if (stock !== '') break;
                 }
-                if (stock === '') {
-                    var skuInfo = skuInfoForImage(chosenImage);
-                    if (skuInfo && skuInfo.skuStock !== undefined && skuInfo.skuStock !== null) {
-                        stock = String(skuInfo.skuStock);
-                    }
+                var skuInfo = skuInfoForImage(chosenImage);
+                if (stock === '' && skuInfo && skuInfo.skuStock !== undefined && skuInfo.skuStock !== null) {
+                    stock = String(skuInfo.skuStock);
                 }
-                // Only an explicit numeric stock value can prove that the SKU is sold out.
-                // Empty, whitespace, and malformed values must remain unknown.
                 var normalizedStock = String(stock).trim();
-                var hasKnownStock = /^-?\d+(?:\.\d+)?$/.test(normalizedStock);
+                var hasKnownStock = /^-?\\d+(?:\\.\\d+)?$/.test(normalizedStock);
                 var osf = hasKnownStock && Number(normalizedStock) < 1
                     ? 'app_pdp_sold_out' : 'app_pdp_buy_limit';
+                var productMatch = location.pathname.match(/\\/(?:item|i)\\/(\\d+)(?:\\.html)?/i);
                 var params = new URLSearchParams({
                     isSimilarPage: 'true',
                     subScenario: 'skuOutOfStock',
-                    skuId: skuId,
                     osf: osf,
                     image: chosenImage
                 });
+                if (productMatch) params.set('productId', productMatch[1]);
+                if (skuId) params.set('skuId', skuId);
+
+                note.textContent = skuId
+                    ? 'Opening AliExpress Find Similar for SKU ' + skuId + '…'
+                    : 'SKU is hidden by this page. Trying AliExpress image search with the selected image and product ID…';
+                go.disabled = true;
+                go.textContent = 'Opening AliExpress…';
                 location.href = 'https://m.aliexpress.com/imagesearch/similarpop.html?' + params.toString();
             });
 
