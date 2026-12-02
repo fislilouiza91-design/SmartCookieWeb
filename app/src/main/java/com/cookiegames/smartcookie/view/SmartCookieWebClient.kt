@@ -856,6 +856,12 @@ class SmartCookieWebClient(
 
         val headers = smartCookieView.requestHeaders
 
+        // The Find Similar flow must stay inside this WebView. Do not hand the
+        // AliExpress image-search route to external-app/intent resolution.
+        if (isAliExpressSimilarSearchUrl(url)) {
+            return continueLoadingUrl(view, url, headers)
+        }
+
         if (smartCookieView.isIncognito || userPreferences.blockIntent && !isMailOrIntent(url, view)) {
 
             // If we are in incognito, immediately load, we don't want the url to leave the app
@@ -975,6 +981,20 @@ class SmartCookieWebClient(
         }
 
         return errorCodeMessageCodes
+    }
+
+    private fun isAliExpressSimilarSearchUrl(rawUrl: String): Boolean {
+        return try {
+            val uri = Uri.parse(rawUrl)
+            val host = uri.host?.toLowerCase(Locale.US) ?: return false
+            val isAliExpress = host == "aliexpress.com" ||
+                    host.endsWith(".aliexpress.com") ||
+                    host == "aliexpress.us" ||
+                    host.endsWith(".aliexpress.us")
+            isAliExpress && (uri.path ?: "").contains("/imagesearch/similarpop.html")
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun isAliExpressProductPage(rawUrl: String): Boolean {
