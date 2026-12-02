@@ -7,9 +7,9 @@ This document records the verified Android 8.180.1 findings and the implementati
 ## Verified Find Similar entry flow
 
 - The product-detail SKU panel selects a `GalaxySKUPropertyValue` for which `hasImage()` is true.
-- In `AISkuPanelFragment.j3()`, the APK scans `GalaxySKUPropertyValue[]` and selects the first non-null entry whose `hasImage()` is true, then takes its `getImgPath()`. It calls `t70.c.b(productJson, selectedSkuInfo, imgPath)` to build `FindSimilarRouteParams`; if the result has no SKU ID, it fills it from `GalaxySKUInfo` via `t.b(...)`, and if stock is missing it fills stock from the SKU view model (`T2().d()`).
+- In `AISkuPanelFragment.j3()`, the APK scans `GalaxySKUPropertyValue[]` and selects the first non-null entry whose `hasImage()` is true, then takes its `getImgPath()`. It calls the singleton `t70.c.a.b(productJson, selectedSkuInfo, imgPath)` to build `FindSimilarRouteParams`; if the result has no SKU ID, it fills it from `GalaxySKUInfo` via `t.b(...)`, and if stock is missing it fills stock from the SKU view model (`T2().d()`).
 - The image path is read from that SKU property (`imgPath`).
-- The app builds the popup route through `t70.c.c()`.
+- The app builds the popup route through the singleton method `t70.c.a.c(params)`. The companion method `t70.c.a.a(params)` creates the navigation `Bundle`.
 - The route is `https://m.aliexpress.com/imagesearch/similarpop.html`.
 - Observed route arguments include `isSimilarPage=true`, `subScenario=skuOutOfStock`, `skuId`, `osf`, and `image`; `sourceType` is optional.
 - `osf` is `app_pdp_sold_out` when stock is below one and `app_pdp_buy_limit` otherwise.
@@ -110,7 +110,7 @@ A source-level review of `SmartCookieWebClient.onPageFinished()` and the injecte
 - Some product-page globals may wrap their detail object as a JSON string. The helper now parses only bounded strings that begin with a JSON object or array, without evaluating page scripts; malformed or oversized values are ignored.
 - Lazy-loaded product images can expose a transparent `data:` placeholder in `src` or `currentSrc` while the actual image URL is stored in a `data-*` attribute. The helper now tries the known AliExpress lazy-image attributes instead of stopping at the placeholder, and skips a known tiny loaded placeholder.
 - Image-to-SKU URL matching now normalizes the host name but preserves the URL path's original case. URL paths can be case-sensitive; lowercasing the whole path could incorrectly equate different image resources. Query strings are still ignored for matching resized variants of the same path.
-- `t70.c.a(params)` selects `recommendParam4SoldOut` when stock is below one, otherwise `recommendParam4PurchaseLimitation`. The `SkuUnavailableFindSimilarDialogFragment` stores the route parameters as `arg_route_params`; its action uses both the selected recommendation map and `t70.c.c(params)` before navigation. These recommendation maps are separate from the observed popup URL query string.
+- `t70.c.a.a(params)` creates the navigation `Bundle`, selecting `recommendParam4SoldOut` when stock is below one or `recommendParam4PurchaseLimitation` otherwise. `t70.c.a.c(params)` builds the popup URL. These recommendation maps are separate from the observed popup URL query string.
 - The selected SKU remains deliberately strict: an image is not enough by itself. The helper must find a valid SKU ID, and the product-detail JSON fallback accepts a SKU only when its `previewImgUrl` matches the chosen image. Missing stock is not treated as proof of sold-out status.
 - Opening the verified mobile route in the browser does not transfer the AliExpress Android app's authenticated session. The WebView must already have the required AliExpress cookies, or the route may ask the user to sign in.
 
