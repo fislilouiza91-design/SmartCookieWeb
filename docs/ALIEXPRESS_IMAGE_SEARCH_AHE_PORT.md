@@ -65,6 +65,13 @@ Observed app components and flow:
 11. Template data type 0 is a constant; type 1 resolves an expression ID from the runtime expression registry.
 12. Expression path lookup traverses JSON objects and arrays using dot/bracket path tokens.
 
+### Verified binary parser call chain
+
+- `l0.j(AHERuntimeContext)` loads/caches the template tree. `p5.c.a()` reads `packageInfo.f15033a` (`main.ahe`) through the template package loader and passes the bytes to `p5.a.c()`.
+- `p5.a.b()` reads each numeric widget ID, resolves it through `l4.c.a(id, runtimeContext)`, builds the widget, then dispatches typed attributes to `setIntAttribute`, `setLongAttribute`, `setStringAttribute`, `setDoubleAttribute`, `setListAttribute` or `setMapAttribute`.
+- Widget, data-parser and event-handler lookup are separate registries: `l4.c`, `l4.a` and `l4.b`. Widget resolution can consult runtime caches, `j.l()`, or `AHERuntimeContext.c0()` / `g0.f5136f` (widget ID to Java class), then reflection.
+- Confirmed primitive operations in `q5/b.java`: `d()` byte, `h()` 16-bit, `f()` 32-bit, `g()` 64-bit, `e()` double, `i(position)`, `j(offset)` and `k(bytes)`; multi-byte numeric reads are big-endian.
+
 
 The exact binary section order and section lengths/counts, string encoding, numeric attribute IDs, full expression-node layout, `EnumMap` keys and additional registered widget IDs were **not** recovered. The repository's `AheBinaryReader` is therefore only a bounds-checked primitive reader, and `AheRuntime` is only a partial typed runtime model; neither is a complete `main.ahe` decoder or renderer.
 
