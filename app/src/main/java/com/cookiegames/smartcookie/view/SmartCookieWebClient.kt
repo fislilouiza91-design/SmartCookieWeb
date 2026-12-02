@@ -1145,7 +1145,7 @@ class SmartCookieWebClient(
                     if (!document.getElementById(panelId)) { observer.disconnect(); return; }
                     renderImages();
                 });
-                observer.observe(document.body, {childList:true,subtree:true});
+                observer.observe(document.body, {childList:true,subtree:true,attributes:true,attributeFilter:['src','data-src','data-lazy']});
                 setTimeout(function() { observer.disconnect(); }, 20000);
             }
         })();"""
