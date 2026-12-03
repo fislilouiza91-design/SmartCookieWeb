@@ -3,7 +3,7 @@ package com.nexa.vpn
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.Service
+import android.net.VpnService
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
@@ -14,7 +14,7 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-class PsiphonService : Service(), PsiphonTunnel.HostService {
+class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnServiceBuilderProvider {
     companion object {
         const val ACTION_START = "com.nexa.vpn.START"
         const val ACTION_STOP = "com.nexa.vpn.STOP"
@@ -28,6 +28,7 @@ class PsiphonService : Service(), PsiphonTunnel.HostService {
 
     private val executor = Executors.newSingleThreadExecutor()
     private val stopping = AtomicBoolean(false)
+    private val vpnManager = VpnManager.getInstance()
     @Volatile private var tunnel: PsiphonTunnel? = null
     @Volatile private var selectedRegion: String = ""
 
@@ -43,6 +44,8 @@ class PsiphonService : Service(), PsiphonTunnel.HostService {
                 executor.execute {
                     runCatching { tunnel?.stop() }
                     tunnel = null
+                    vpnManager.vpnTeardown()
+                    vpnManager.unregisterHostService()
                     broadcast("DISCONNECTED", "Tunnel stopped")
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
@@ -63,9 +66,11 @@ class PsiphonService : Service(), PsiphonTunnel.HostService {
 
     private fun startTunnel() {
         try {
+            vpnManager.registerHostService(this)
+            vpnManager.vpnEstablish()
             val instance = PsiphonTunnel.newPsiphonTunnel(this)
             tunnel = instance
-            instance.setVpnMode(false)
+            instance.setVpnMode(true)
             instance.startTunneling("")
         } catch (e: Exception) {
             Log.e("NexaVPN", "Psiphon startup failed", e)
@@ -91,8 +96,11 @@ class PsiphonService : Service(), PsiphonTunnel.HostService {
     }
 
     override fun bindToDevice(fileDescriptor: Long) {
-        // Psiphon binds its transport sockets to the underlying network in this host callback.
+        if (!protect(fileDescriptor.toInt())) throw IllegalStateException("Unable to protect Psiphon transport socket")
     }
+
+    override fun vpnServiceBuilder(): VpnService.Builder =
+        Builder().setSession("Nexa VPN").setMtu(1500)
 
     override fun onDiagnosticMessage(message: String) {
         Log.i("NexaVPN/Psiphon", message)
@@ -163,8 +171,22 @@ class PsiphonService : Service(), PsiphonTunnel.HostService {
             .notify(NOTIFICATION_ID, notification(message))
     }
 
+    override fun onRevoke() {
+        stopping.set(true)
+        executor.execute {
+            runCatching { tunnel?.stop() }
+            tunnel = null
+            vpnManager.vpnTeardown()
+            vpnManager.unregisterHostService()
+            broadcast("DISCONNECTED", "VPN permission revoked")
+            stopSelf()
+        }
+        super.onRevoke()
+    }
+
     override fun onDestroy() {
         stopping.set(true)
+        runCatching { vpnManager.vpnTeardown(); vpnManager.unregisterHostService() }
         executor.execute { runCatching { tunnel?.stop() }; tunnel = null }
         executor.shutdown()
         super.onDestroy()
