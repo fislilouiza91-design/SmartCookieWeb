@@ -186,6 +186,10 @@ public class VpnManager {
             ParcelFileDescriptor tunFd = vpnServiceBuilderProvider.vpnServiceBuilder()
                     .setMtu(VPN_INTERFACE_MTU)
                     .addAddress(mPrivateAddress.mIpAddress, mPrivateAddress.mPrefixLength)
+                    // IPv6 is intentionally blackholed: tun2socks is built in IPv4-only mode.
+                    // Routing IPv6 into the VPN prevents traffic leaking outside the tunnel.
+                    .addAddress("fd00:6e65:7861::1", 128)
+                    .addRoute("::", 0)
                     .addRoute("0.0.0.0", 0)
                     .addRoute(mPrivateAddress.mSubnet, mPrivateAddress.mPrefixLength)
                     .addDnsServer(dnsResolver)
