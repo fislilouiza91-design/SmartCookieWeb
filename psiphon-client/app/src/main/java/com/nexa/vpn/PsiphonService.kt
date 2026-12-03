@@ -44,6 +44,7 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
         when (intent?.action) {
             ACTION_STOP -> {
                 stopping.set(true)
+                verifiedTunnel.set(false)
                 executor.execute {
                     runCatching { tunnel?.stop() }
                     tunnel = null
@@ -80,6 +81,7 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
             instance.setVpnMode(true)
             instance.startTunneling("")
         } catch (e: Exception) {
+            verifiedTunnel.set(false)
             Log.e("NexaVPN", "Psiphon startup failed", e)
             broadcast("ERROR", e.message ?: "Unable to start Psiphon")
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -140,6 +142,7 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
     }
 
     override fun onConnected() {
+        if (stopping.get()) return
         // A Psiphon handshake alone is not proof that Android traffic is routed.
         // Start tun2socks, then make a real HTTPS request through the device VPN route.
         executor.execute {
