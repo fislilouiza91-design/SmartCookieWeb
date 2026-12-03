@@ -448,8 +448,8 @@ class MainActivity : Activity() {
         if (code.length != 2) return "🌐"
         return try {
             val upper = code.toUpperCase(Locale.US)
-            String(Character.toChars(0x1F1E6 + upper[0] - 'A')) +
-                String(Character.toChars(0x1F1E6 + upper[1] - 'A'))
+            String(Character.toChars(0x1F1E6 + (upper[0] - 'A'))) +
+                String(Character.toChars(0x1F1E6 + (upper[1] - 'A')))
         } catch (_: Exception) { "🌐" }
     }
 
