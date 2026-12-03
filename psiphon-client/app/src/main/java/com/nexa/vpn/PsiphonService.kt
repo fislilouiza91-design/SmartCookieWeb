@@ -9,6 +9,9 @@ import android.os.Build
 import android.util.Log
 import ca.psiphon.PsiphonTunnel
 import org.json.JSONObject
+import org.json.JSONArray
+import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -65,6 +68,9 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
 
     private fun startTunnel() {
         try {
+            // Validate network-issued client identity and signed server-list settings
+            // before creating a VPN interface. Empty placeholders must never look connected.
+            getPsiphonConfig()
             vpnManager.registerHostService(this)
             vpnManager.vpnEstablish()
             val instance = PsiphonTunnel.newPsiphonTunnel(this)
@@ -83,8 +89,30 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
 
     override fun getPsiphonConfig(): String {
         val root = File(filesDir, "psiphon-data").apply { mkdirs() }
+        val required = mapOf(
+            "ClientVersion" to BuildConfig.PSIPHON_CLIENT_VERSION,
+            "PropagationChannelId" to BuildConfig.PSIPHON_PROPAGATION_CHANNEL_ID,
+            "SponsorId" to BuildConfig.PSIPHON_SPONSOR_ID,
+            "RemoteServerListSignaturePublicKey" to BuildConfig.PSIPHON_REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY,
+            "ServerEntrySignaturePublicKey" to BuildConfig.PSIPHON_SERVER_ENTRY_SIGNATURE_PUBLIC_KEY,
+            "ServerEntryExchangeObfuscationKey" to BuildConfig.PSIPHON_SERVER_ENTRY_EXCHANGE_OBFUSCATION_KEY
+        )
+        val missing = required.filterValues { it.isBlank() }.keys
+        val serverListUrls = JSONArray(BuildConfig.PSIPHON_REMOTE_SERVER_LIST_URLS_JSON)
+        if (missing.isNotEmpty() || serverListUrls.length() == 0) {
+            val missingLabels = missing + if (serverListUrls.length() == 0) setOf("RemoteServerListUrls") else emptySet()
+            throw IllegalStateException("Psiphon provisioning is incomplete: " + missingLabels.joinToString())
+        }
         return JSONObject().apply {
             put("DataRootDirectory", root.absolutePath)
+            put("ClientVersion", BuildConfig.PSIPHON_CLIENT_VERSION)
+            put("PropagationChannelId", BuildConfig.PSIPHON_PROPAGATION_CHANNEL_ID)
+            put("SponsorId", BuildConfig.PSIPHON_SPONSOR_ID)
+            put("RemoteServerListURLs", serverListUrls)
+            put("RemoteServerListSignaturePublicKey", BuildConfig.PSIPHON_REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY)
+            put("ServerEntrySignaturePublicKey", BuildConfig.PSIPHON_SERVER_ENTRY_SIGNATURE_PUBLIC_KEY)
+            put("ServerEntryExchangeObfuscationKey", BuildConfig.PSIPHON_SERVER_ENTRY_EXCHANGE_OBFUSCATION_KEY)
+            put("ObfuscatedServerListRootURLs", JSONArray(BuildConfig.PSIPHON_OBFUSCATED_SERVER_LIST_ROOT_URLS_JSON))
             put("LocalHttpProxyPort", 0)
             put("LocalSocksProxyPort", 0)
             put("EmitBytesTransferred", true)
@@ -110,9 +138,48 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
     }
 
     override fun onConnected() {
-        vpnManager.routeThroughTunnel(tunnel?.localSocksProxyPort ?: 0)
-        broadcast("CONNECTED", "Psiphon VPN connected")
-        updateNotification("Psiphon VPN connected")
+        // A Psiphon handshake alone is not proof that Android traffic is routed.
+        // Start tun2socks, then make a real HTTPS request through the device VPN route.
+        executor.execute {
+            try {
+                val socksPort = tunnel?.localSocksProxyPort ?: 0
+                if (!vpnManager.routeThroughTunnel(socksPort)) {
+                    throw IllegalStateException("The tun2socks packet router did not start")
+                }
+                val exitIp = verifyRoutedInternet()
+                broadcast("CONNECTED", "Verified VPN exit IP: $exitIp")
+                updateNotification("Connected • exit IP $exitIp")
+            } catch (e: Exception) {
+                Log.e("NexaVPN", "End-to-end VPN verification failed", e)
+                runCatching { tunnel?.stop() }
+                tunnel = null
+                vpnManager.vpnTeardown()
+                vpnManager.unregisterHostService()
+                broadcast("ERROR", e.message ?: "VPN traffic verification failed")
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
+    }
+
+    private fun verifyRoutedInternet(): String {
+        val connection = (URL("https://api.ipify.org").openConnection() as HttpsURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 15000
+            requestMethod = "GET"
+            setRequestProperty("Cache-Control", "no-cache")
+        }
+        try {
+            val ip = connection.inputStream.bufferedReader().use { it.readText().trim() }
+            val validIp = ip.matches(Regex("^[0-9a-fA-F:.]{3,45}$")) &&
+                (ip.contains('.') || ip.contains(':'))
+            if (connection.responseCode != 200 || !validIp) {
+                throw IllegalStateException("VPN route did not return a valid public IP")
+            }
+            return ip
+        } finally {
+            connection.disconnect()
+        }
     }
 
     override fun onConnectedServerRegion(region: String) {
