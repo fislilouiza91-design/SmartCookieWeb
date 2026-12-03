@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     private var verified = false
     private var pendingRegion = ""
     private val VPN_REQUEST_CODE = 741
+    private val CONFIG_REQUEST_CODE = 742
     private val io = Executors.newSingleThreadExecutor()
 
     private val regions = listOf(
@@ -262,7 +263,7 @@ class MainActivity : Activity() {
                         0 -> scrollView.smoothScrollTo(0, 0)
                         1 -> showCountryDialog()
                         2 -> showInfo("Profils", "Les profils de connexion seront disponibles lorsque les profils de serveurs seront configurés.")
-                        3 -> showInfo("Paramètres", "Nexa VPN · Protection du trafic vérifiée avant affichage de l’état connecté.")
+                        3 -> showSettings()
                     }
                 }
             }
@@ -305,6 +306,21 @@ class MainActivity : Activity() {
             }.setNegativeButton("Fermer", null).show()
     }
 
+    private fun showSettings() {
+        AlertDialog.Builder(this)
+            .setTitle("Paramètres Nexa VPN")
+            .setMessage("Pour activer le réseau Psiphon, importez le fichier JSON officiel de configuration fourni pour votre client. Ces paramètres sont conservés uniquement dans l’espace privé de l’application.")
+            .setPositiveButton("Importer la configuration") { _, _ ->
+                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                }
+                startActivityForResult(pick, CONFIG_REQUEST_CODE)
+            }
+            .setNegativeButton("Fermer", null)
+            .show()
+    }
+
     private fun showInfo(title: String, message: String) {
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK", null).show()
     }
@@ -331,6 +347,27 @@ class MainActivity : Activity() {
             else {
                 setUiState(false, "Autorisation requise")
                 detailText.text = "L’autorisation VPN Android n’a pas été accordée"
+            }
+        }
+        if (requestCode == CONFIG_REQUEST_CODE && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalStateException("Impossible de lire le fichier")
+                val config = org.json.JSONObject(json)
+                val required = listOf("ClientVersion", "PropagationChannelId", "SponsorId",
+                    "RemoteServerListSignaturePublicKey", "ServerEntrySignaturePublicKey")
+                val missing = required.filter { config.optString(it).isBlank() }
+                val urls = config.optJSONArray("RemoteServerListURLs")
+                if (missing.isNotEmpty() || urls == null || urls.length() == 0) {
+                    val absent = missing + if (urls == null || urls.length() == 0) listOf("RemoteServerListURLs") else emptyList()
+                    throw IllegalArgumentException("Configuration incomplète : " + absent.joinToString())
+                }
+                openFileOutput("psiphon-config.json", MODE_PRIVATE).use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                detailText.text = "Configuration Psiphon importée et vérifiée"
+                showInfo("Configuration enregistrée", "Les paramètres officiels ont été enregistrés localement. Vous pouvez maintenant essayer la connexion.")
+            } catch (e: Exception) {
+                showInfo("Import impossible", e.message ?: "Fichier de configuration invalide")
             }
         }
     }
