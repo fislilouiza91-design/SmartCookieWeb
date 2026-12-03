@@ -218,27 +218,22 @@ public class VpnManager {
     }
 
     // Start routing traffic via tunnel by starting tun2socks if it is not running already
-    public synchronized void routeThroughTunnel(int socksProxyPort) {
-        if (!isRoutingThroughTunnel.compareAndSet(false, true)) {
-            return;
-        }
+    public synchronized boolean routeThroughTunnel(int socksProxyPort) {
         ParcelFileDescriptor tunFd = this.tunFd.get();
         if (tunFd == null) {
-            return;
+            android.util.Log.e("NexaVpnManager", "routeThroughTunnel: VPN interface is not established");
+            return false;
+        }
+        if (socksProxyPort <= 0) {
+            android.util.Log.e("NexaVpnManager", "routeThroughTunnel: SOCKS proxy port is not set");
+            return false;
+        }
+        if (isRoutingThroughTunnel.get()) {
+            return mTun2SocksThread != null && mTun2SocksThread.isAlive();
         }
 
-        if (socksProxyPort <= 0) {
-            android.util.Log.e("NexaVpnManager", "routeThroughTunnel: socks proxy port is not set");
-            return;
-        }
         String socksServerAddress = "127.0.0.1:" + socksProxyPort;
         String udpgwServerAddress = "127.0.0.1:" + UDPGW_SERVER_PORT;
-
-        // We may call routeThroughTunnel and stopRouteThroughTunnel more than once within the same
-        // VPN session. Since stopTun2Socks() closes the FD passed to startTun2Socks(), we will use a
-        // dup of the original tun FD and close the original only when we call vpnTeardown().
-        //
-        // Note that ParcelFileDescriptor.dup() may throw an IOException.
         try {
             startTun2Socks(
                     tunFd.dup(),
@@ -248,9 +243,16 @@ public class VpnManager {
                     socksServerAddress,
                     udpgwServerAddress,
                     true);
-            android.util.Log.i("NexaVpnManager", "Routing through tunnel");
-        } catch (IOException e) {
-            android.util.Log.e("NexaVpnManager", "routeThroughTunnel: error duplicating tun FD: " + e);
+            // Do not report success merely because Thread.start() returned.
+            Thread.sleep(200);
+            boolean started = mTun2SocksThread != null && mTun2SocksThread.isAlive();
+            isRoutingThroughTunnel.set(started);
+            android.util.Log.i("NexaVpnManager", "tun2socks running=" + started);
+            return started;
+        } catch (Exception e) {
+            isRoutingThroughTunnel.set(false);
+            android.util.Log.e("NexaVpnManager", "routeThroughTunnel failed", e);
+            return false;
         }
     }
 
