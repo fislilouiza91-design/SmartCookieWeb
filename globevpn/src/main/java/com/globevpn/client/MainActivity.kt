@@ -62,7 +62,7 @@ class MainActivity : Activity() {
         status=TextView(this).apply{text="Loading server directory…";setPadding(8,16,8,16)}
         root.addView(status)
         val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-        filter=EditText(this).apply{hint="Filter by country or IP";singleLine=true}
+        filter=EditText(this).apply{hint="Filter by country or IP";setSingleLine(true)}
         controls.addView(filter,LinearLayout.LayoutParams(0,56,1f))
         controls.addView(Button(this).apply{text="Refresh";setOnClickListener{loadServers()}})
         root.addView(controls)
