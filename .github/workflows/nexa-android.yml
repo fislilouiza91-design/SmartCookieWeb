@@ -6,6 +6,9 @@ on:
       - 'psiphon-client/**'
       - '.github/workflows/nexa-android.yml'
   workflow_dispatch:
+concurrency:
+  group: nexa-android-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
