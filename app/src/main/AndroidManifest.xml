@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="com.cookiegames.smartcookie"
     android:installLocation="auto">
 
@@ -11,6 +12,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
+        tools:replace="android:allowBackup,android:label"
         android:name="de.blinkt.openvpn.core.ICSOpenVPNApplication"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
