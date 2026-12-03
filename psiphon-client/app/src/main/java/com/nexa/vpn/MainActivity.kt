@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -26,6 +27,8 @@ class MainActivity : Activity() {
     private lateinit var detailText: TextView
     private lateinit var connectButton: Button
     private var connectedOrStarting = false
+    private var pendingRegion = ""
+    private val VPN_REQUEST_CODE = 741
 
     private val regions = listOf(
         "Automatic" to "", "Algeria" to "DZ", "France" to "FR",
@@ -144,18 +147,40 @@ class MainActivity : Activity() {
     }
 
     private fun toggleTunnel() {
-        val intent = Intent(this, PsiphonService::class.java)
         if (connectedOrStarting) {
-            intent.action = PsiphonService.ACTION_STOP
+            val stopIntent = Intent(this, PsiphonService::class.java).setAction(PsiphonService.ACTION_STOP)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(stopIntent) else startService(stopIntent)
+            setUiState(false, "Disconnecting…")
+            return
+        }
+        pendingRegion = regions[regionPicker.selectedItemPosition].second
+        val prepareIntent = VpnService.prepare(this)
+        if (prepareIntent != null) {
+            startActivityForResult(prepareIntent, VPN_REQUEST_CODE)
         } else {
-            intent.action = PsiphonService.ACTION_START
-            intent.putExtra(PsiphonService.EXTRA_REGION, regions[regionPicker.selectedItemPosition].second)
+            startTunnelService()
         }
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
-        if (!connectedOrStarting) {
-            setUiState(true, "Starting…")
-            detailText.text = "Preparing secure connection"
+    }
+
+    @Deprecated("Use system VPN consent flow")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == VPN_REQUEST_CODE) {
+            if (resultCode == RESULT_OK) startTunnelService()
+            else {
+                setUiState(false, "Permission required")
+                detailText.text = "Android VPN permission was not granted"
+            }
         }
+    }
+
+    private fun startTunnelService() {
+        val startIntent = Intent(this, PsiphonService::class.java)
+            .setAction(PsiphonService.ACTION_START)
+            .putExtra(PsiphonService.EXTRA_REGION, pendingRegion)
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(startIntent) else startService(startIntent)
+        setUiState(true, "Starting…")
+        detailText.text = "Preparing Psiphon VPN connection"
     }
 
     private fun setUiState(active: Boolean, label: String) {
