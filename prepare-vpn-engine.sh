@@ -6,5 +6,5 @@ ENGINE_COMMIT="c168f05d9fcc9fb6f78a398ad2825e83899ac20"
 if [ ! -d "$ENGINE_DIR/.git" ]; then
   git clone --filter=blob:none "$ENGINE_REPO" "$ENGINE_DIR"
 fi
-git -C "$ENGINE_DIR" fetch --depth 1 origin "$ENGINE_COMMIT"
+git -C "$ENGINE_DIR" fetch origin main
 git -C "$ENGINE_DIR" checkout --detach "$ENGINE_COMMIT"
