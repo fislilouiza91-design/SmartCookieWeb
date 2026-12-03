@@ -135,14 +135,14 @@ class MainActivity : Activity() {
     private fun prepareConfig(raw:String):String{
         val forbidden=setOf("daemon","log","log-append","writepid","management","plugin","up","down","route-up","ipchange","client-connect","client-disconnect","auth-user-pass")
         val clean=raw.lines().filter{line->
-            val directive=line.trim().substringBefore(' ').lowercase(Locale.US)
+            val directive=line.trim().substringBefore(' ').toLowerCase(Locale.US)
             directive !in forbidden
         }.joinToString("\n").trim()
         return clean+"\n<auth-user-pass>\nvpn\nvpn\n</auth-user-pass>\n"
     }
     private fun applyFilter(){
-        val q=filter.text.toString().trim().lowercase(Locale.US)
-        shown.clear();shown.addAll(relays.filter{q.isEmpty()||it.country.lowercase(Locale.US).contains(q)||it.code.lowercase(Locale.US).contains(q)||it.host.lowercase(Locale.US).contains(q)||it.ip.contains(q)})
+        val q=filter.text.toString().trim().toLowerCase(Locale.US)
+        shown.clear();shown.addAll(relays.filter{q.isEmpty()||it.country.toLowerCase(Locale.US).contains(q)||it.code.toLowerCase(Locale.US).contains(q)||it.host.toLowerCase(Locale.US).contains(q)||it.ip.contains(q)})
         adapter.clear();adapter.addAll(shown.map{it.display()});adapter.notifyDataSetChanged()
     }
     private fun confirm(relay:Relay){
