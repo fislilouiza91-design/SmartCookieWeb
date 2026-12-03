@@ -33,7 +33,7 @@ android {
         buildConfigField 'String', 'PSIPHON_REMOTE_SERVER_LIST_URLS_JSON', quotedBuildConfig(psiphonConfigValue('RemoteServerListUrlsJson') ?: '[]')
         buildConfigField 'String', 'PSIPHON_REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY', quotedBuildConfig(psiphonConfigValue('RemoteServerListSignaturePublicKey'))
         buildConfigField 'String', 'PSIPHON_SERVER_ENTRY_SIGNATURE_PUBLIC_KEY', quotedBuildConfig(psiphonConfigValue('ServerEntrySignaturePublicKey'))
-        buildConfigField 'String', 'PSIPHON_SERVER_ENTRY_EXCHANGE_OBFUSCATION_KEY', quotedBuildConfig(psiphonConfigValue('ServerEntryExchangeObfuscationKey'))
+        buildConfigField 'String', 'PSIPHON_EXCHANGE_OBFUSCATION_KEY', quotedBuildConfig(psiphonConfigValue('ExchangeObfuscationKey'))
         buildConfigField 'String', 'PSIPHON_OBFUSCATED_SERVER_LIST_ROOT_URLS_JSON', quotedBuildConfig(psiphonConfigValue('ObfuscatedServerListRootUrlsJson') ?: '[]')
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         externalNativeBuild {
