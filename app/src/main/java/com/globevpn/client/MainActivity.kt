@@ -16,11 +16,14 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import de.blinkt.openvpn.VpnProfile
 import de.blinkt.openvpn.core.ConfigParser
@@ -54,6 +57,7 @@ class MainActivity : Activity() {
     private var downloadRate = 0L
     private var uploadRate = 0L
     private var latestState = "DISCONNECTED"
+    private var selectedCountry = "All countries"
 
     private lateinit var root: LinearLayout
     private lateinit var statusLabel: TextView
@@ -62,6 +66,7 @@ class MainActivity : Activity() {
     private lateinit var serverSummary: TextView
     private lateinit var speedSummary: TextView
     private lateinit var search: EditText
+    private lateinit var countrySpinner: Spinner
     private lateinit var serverList: LinearLayout
     private lateinit var loading: ProgressBar
     private lateinit var durationLabel: TextView
@@ -162,8 +167,16 @@ class MainActivity : Activity() {
             setOnClickListener {
                 if (VpnStatus.isVPNActive()) disconnect() else {
                     val chosen = selected ?: relays.firstOrNull()
-                    if (chosen == null) statusDetail.text = "No servers are available yet."
-                    else askConnect(chosen)
+                    if (chosen == null) {
+                        statusLabel.text = "NO SERVER"
+                        statusDetail.text = "Wait for the server list to load, then select a country and server."
+                    } else {
+                        pending = chosen
+                        statusLabel.text = "PREPARING"
+                        statusDetail.text = "Preparing secure connection to " + chosen.country + " (" + chosen.ip + ")…"
+                        connectButton.text = "PREPARING…"
+                        requestVpnPermission()
+                    }
                 }
             }
         }
@@ -200,6 +213,17 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(s: Editable?) {}
             })
         }
+        countrySpinner = Spinner(this).apply {
+            background = rounded(Color.rgb(17, 34, 55), dp(12))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    selectedCountry = parent?.getItemAtPosition(position)?.toString() ?: "All countries"
+                    renderServers()
+                }
+            }
+        }
+        root.addView(countrySpinner, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(10) })
         root.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(10) })
         loading = ProgressBar(this).apply { visibility = View.GONE }
         root.addView(loading)
@@ -213,9 +237,10 @@ class MainActivity : Activity() {
         serverList.removeAllViews()
         val q = search.text.toString().trim().toLowerCase(Locale.US)
         val visible = relays.filter {
-            q.isEmpty() || it.country.toLowerCase(Locale.US).contains(q) ||
-                it.code.toLowerCase(Locale.US).contains(q) || it.host.toLowerCase(Locale.US).contains(q) || it.ip.contains(q)
-        }.sortedWith(compareByDescending<Relay> { favorites.contains(it.ip) }.thenByDescending { it.speed })
+            (selectedCountry == "All countries" || it.country == selectedCountry) &&
+                (q.isEmpty() || it.country.toLowerCase(Locale.US).contains(q) ||
+                    it.code.toLowerCase(Locale.US).contains(q) || it.host.toLowerCase(Locale.US).contains(q) || it.ip.contains(q))
+        }.sortedWith(compareBy<Relay> { it.country }.thenByDescending { favorites.contains(it.ip) }.thenByDescending { it.speed })
         visible.take(100).forEach { relay ->
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -271,6 +296,8 @@ class MainActivity : Activity() {
                 main.post {
                     relays.clear()
                     relays.addAll(result)
+                    val countries = listOf("All countries") + result.map { it.country }.filter { it.isNotBlank() }.distinct().sorted()
+                    countrySpinner.adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, countries)
                     if (selected == null) selected = result.firstOrNull()
                     updateSelected()
                     loading.visibility = View.GONE
@@ -362,9 +389,17 @@ class MainActivity : Activity() {
     }
 
     private fun requestVpnPermission() {
-        val permissionIntent = VpnService.prepare(this)
-        if (permissionIntent != null) startActivityForResult(permissionIntent, REQUEST_VPN)
-        else startPendingVpn()
+        try {
+            val permissionIntent = VpnService.prepare(this)
+            if (permissionIntent != null) {
+                statusDetail.text = "Waiting for Android VPN permission…"
+                startActivityForResult(permissionIntent, REQUEST_VPN)
+            } else startPendingVpn()
+        } catch (e: Exception) {
+            statusLabel.text = "CONNECTION FAILED"
+            statusDetail.text = "Could not request VPN permission: " + (e.message ?: "unknown error")
+            connectButton.text = "CONNECT"
+        }
     }
 
     private fun startPendingVpn() {
@@ -374,19 +409,23 @@ class MainActivity : Activity() {
             parser.parseConfig(StringReader(relay.config))
             val profile: VpnProfile = parser.convertProfile()
             profile.mName = "GlobeVPN - " + relay.country + " - " + relay.host
+            profile.mAuthenticationType = VpnProfile.TYPE_USERPASS
+            profile.mUsername = "vpn"
+            profile.mPassword = "vpn"
+            profile.mAuthRetry = VpnProfile.AUTH_RETRY_NOINTERACT
             profile.mOverrideDNS = true
             profile.mDNS1 = "1.1.1.1"
             profile.mDNS2 = "1.0.0.1"
             ProfileManager.setTemporaryProfile(this, profile)
             selected = relay
             updateSelected()
-            VPNLaunchHelper.startOpenVpn(profile, this)
             statusLabel.text = "CONNECTING"
-            statusDetail.text = "Starting encrypted OpenVPN tunnel…"
+            statusDetail.text = "Starting OpenVPN tunnel to " + relay.country + " (" + relay.ip + ")…"
             connectButton.text = "CONNECTING…"
+            VPNLaunchHelper.startOpenVpn(profile, this)
         } catch (e: Exception) {
             statusLabel.text = "CONNECTION FAILED"
-            statusDetail.text = e.message ?: "Unable to load this server profile."
+            statusDetail.text = "OpenVPN could not start: " + (e.message ?: e.javaClass.simpleName)
             connectButton.text = "CONNECT"
         }
     }
@@ -407,8 +446,9 @@ class MainActivity : Activity() {
             if (resultCode == RESULT_OK) startPendingVpn()
             else {
                 statusLabel.text = "NOT CONNECTED"
-                statusDetail.text = "VPN permission was not granted."
+                statusDetail.text = "Android VPN permission was denied or cancelled."
                 connectButton.text = "CONNECT"
+                pending = null
             }
         }
     }
