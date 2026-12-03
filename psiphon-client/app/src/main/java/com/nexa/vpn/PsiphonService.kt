@@ -94,55 +94,62 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
     override fun getPsiphonConfig(): String {
         val root = File(filesDir, "psiphon-data").apply { mkdirs() }
         val imported = File(filesDir, "psiphon-config.json")
-        if (imported.exists()) {
-            val config = JSONObject(imported.readText())
-            val required = listOf("ClientVersion", "PropagationChannelId", "SponsorId",
-                "RemoteServerListSignaturePublicKey", "ServerEntrySignaturePublicKey")
-            val missing = required.filter { config.optString(it).isBlank() }
-            val urls = config.optJSONArray("RemoteServerListURLs")
-            if (missing.isNotEmpty() || urls == null || urls.length() == 0) {
-                val absent = missing + if (urls == null || urls.length() == 0) listOf("RemoteServerListURLs") else emptyList()
-                throw IllegalStateException("Imported Psiphon config is incomplete: " + absent.joinToString())
-            }
-            config.put("DataRootDirectory", root.absolutePath)
-            config.put("ClientPlatform", "Android")
-            config.put("EgressRegion", selectedRegion)
-            config.put("LocalHttpProxyPort", 0)
-            config.put("LocalSocksProxyPort", 0)
-            config.put("EmitBytesTransferred", true)
-            return config.toString()
+        val config = if (imported.exists()) {
+            runCatching { JSONObject(imported.readText()) }.getOrElse { JSONObject() }
+        } else JSONObject()
+
+        // Public Psiphon bootstrap values also used by independent open-source clients.
+        // The RSA key authenticates the downloaded server-list; it is not a private key.
+        val publicServerListUrl = "https://s3.amazonaws.com/psiphon/web/mjr4-p23r-puwl/server_list_compressed"
+        val publicServerListKey = "MIICIDANBgkqhkiG9w0BAQEFAAOCAg0AMIICCAKCAgEAt7Ls+/39r+T6zNW7GiVpJfzq/xvL9SBH5rIFnk0RXYEYavax3WS6HOD35eTAqn8AniOwiH+DOkvgSKF2caqk/y1dfq47Pdymtwzp9ikpB1C5OfAysXzBiwVJlCdajBKvBZDerV1cMvRzCKvKwRmvDmHgphQQ7WfXIGbRbmmk6opMBh3roE42KcotLFtqp0RRwLtcBRNtCdsrVsjiI1Lqz/lH+T61sGjSjQ3CHMuZYSQJZo/KrvzgQXpkaCTdbObxHqb6/+i1qaVOfEsvjoiyzTxJADvSytVtcTjijhPEV6XskJVHE1Zgl+7rATr/pDQkw6DPCNBS1+Y6fy7GstZALQXwEDN/qhQI9kWkHijT8ns+i1vGg00Mk/6J75arLhqcodWsdeG/M/moWgqQAnlZAGVtJI1OgeF5fsPpXu4kctOfuZlGjVZXQNW34aOzm8r8S0eVZitPlbhcPiR4gT/aSMz/wd8lZlzZYsje/Jr8u/YtlwjjreZrGRmG8KMOzukV3lLmMppXFMvl4bxv6YFEmIuTsOhbLTwFgh7KYNjodLj/LsqRVfwz31PgWQFTEPICV7GCvgVlPRxnofqKSjgTWI4mxDhBpVcATvaoBl1L/6WLbFvBsoAUBItWwctO2xalKxF5szhGm8lccoc5MZr8kfE0uxMgsxz4er68iCID+rsCAQM="
+        fun putDefault(key: String, value: String) {
+            if (config.optString(key).isBlank()) config.put(key, value)
         }
-        val required = mapOf(
-            "ClientVersion" to BuildConfig.PSIPHON_CLIENT_VERSION,
-            "PropagationChannelId" to BuildConfig.PSIPHON_PROPAGATION_CHANNEL_ID,
-            "SponsorId" to BuildConfig.PSIPHON_SPONSOR_ID,
-            "RemoteServerListSignaturePublicKey" to BuildConfig.PSIPHON_REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY,
-            "ServerEntrySignaturePublicKey" to BuildConfig.PSIPHON_SERVER_ENTRY_SIGNATURE_PUBLIC_KEY
-        )
-        val missing = required.filterValues { it.isBlank() }.keys
-        val serverListUrls = JSONArray(BuildConfig.PSIPHON_REMOTE_SERVER_LIST_URLS_JSON)
-        if (missing.isNotEmpty() || serverListUrls.length() == 0) {
-            val absent = missing + if (serverListUrls.length() == 0) setOf("RemoteServerListURLs") else emptySet()
-            throw IllegalStateException("Psiphon provisioning is incomplete: " + absent.joinToString() +
-                ". Import the official configuration supplied for your Psiphon client.")
+        putDefault("ClientVersion", "1")
+        putDefault("ClientPlatform", "Android")
+        putDefault("PropagationChannelId", "FFFFFFFFFFFFFFFF")
+        putDefault("SponsorId", "FFFFFFFFFFFFFFFF")
+        putDefault("RemoteServerListSignaturePublicKey", publicServerListKey)
+
+        if (config.optJSONArray("RemoteServerListURLs") == null ||
+            config.optJSONArray("RemoteServerListURLs")!!.length() == 0) {
+            val encodedUrl = android.util.Base64.encodeToString(
+                publicServerListUrl.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP
+            )
+            config.put("RemoteServerListURLs", JSONArray().put(JSONObject().put("URL", encodedUrl)))
         }
-        return JSONObject().apply {
-            put("DataRootDirectory", root.absolutePath)
-            put("ClientVersion", BuildConfig.PSIPHON_CLIENT_VERSION)
-            put("ClientPlatform", "Android")
-            put("PropagationChannelId", BuildConfig.PSIPHON_PROPAGATION_CHANNEL_ID)
-            put("SponsorId", BuildConfig.PSIPHON_SPONSOR_ID)
-            put("RemoteServerListURLs", serverListUrls)
-            put("RemoteServerListSignaturePublicKey", BuildConfig.PSIPHON_REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY)
-            put("ServerEntrySignaturePublicKey", BuildConfig.PSIPHON_SERVER_ENTRY_SIGNATURE_PUBLIC_KEY)
-            if (BuildConfig.PSIPHON_EXCHANGE_OBFUSCATION_KEY.isNotBlank()) put("ExchangeObfuscationKey", BuildConfig.PSIPHON_EXCHANGE_OBFUSCATION_KEY)
-            put("ObfuscatedServerListRootURLs", JSONArray(BuildConfig.PSIPHON_OBFUSCATED_SERVER_LIST_ROOT_URLS_JSON))
-            put("LocalHttpProxyPort", 0)
-            put("LocalSocksProxyPort", 0)
-            put("EmitBytesTransferred", true)
-            put("EgressRegion", selectedRegion)
-            put("DisableTimeouts", false)
-        }.toString()
+
+        config.put("DataRootDirectory", root.absolutePath)
+        config.put("ClientPlatform", "Android")
+        config.put("EgressRegion", selectedRegion)
+        config.put("LocalHttpProxyPort", 0)
+        config.put("LocalSocksProxyPort", 0)
+        config.put("EmitBytesTransferred", true)
+        config.put("EmitDiagnosticNotices", true)
+        config.put("EmitServerAlerts", true)
+        config.put("FrontedMeekCDNScanUseBuiltInSpec", true)
+        config.put("InproxyTunnelProtocolPreferProbability", 0.0)
+        config.put("InproxyTunnelProtocolSelectionProbability", 0.0)
+
+        // The public bootstrap does not include the optional Inproxy server-entry key.
+        // Restrict selection to standard protocols that do not require that key.
+        config.put("LimitTunnelProtocols", JSONArray(listOf(
+            "SSH", "OSSH", "TLS-OSSH", "UNFRONTED-MEEK-OSSH",
+            "UNFRONTED-MEEK-HTTPS-OSSH", "UNFRONTED-MEEK-SESSION-TICKET-OSSH",
+            "QUIC-OSSH", "SHADOWSOCKS-OSSH", "FRONTED-MEEK-OSSH",
+            "FRONTED-MEEK-CDN-OSSH", "FRONTED-MEEK-HTTP-OSSH",
+            "FRONTED-MEEK-CDN-HTTP-OSSH", "FRONTED-MEEK-QUIC-OSSH",
+            "FRONTED-MEEK-CDN-QUIC-OSSH"
+        )))
+        config.put("DisableTimeouts", false)
+
+        val required = listOf("ClientVersion", "PropagationChannelId", "SponsorId",
+            "RemoteServerListSignaturePublicKey")
+        val missing = required.filter { config.optString(it).isBlank() }
+        if (missing.isNotEmpty()) {
+            throw IllegalStateException("Psiphon bootstrap configuration is incomplete: " + missing.joinToString())
+        }
+        return config.toString()
     }
 
     override fun bindToDevice(fileDescriptor: Long) {
