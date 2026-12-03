@@ -30,6 +30,7 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
 
     private val executor = Executors.newSingleThreadExecutor()
     private val stopping = AtomicBoolean(false)
+    private val verifiedTunnel = AtomicBoolean(false)
     private val vpnManager = VpnManager.getInstance()
     @Volatile private var tunnel: PsiphonTunnel? = null
     @Volatile private var selectedRegion: String = ""
@@ -57,6 +58,7 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
                 if (tunnel == null) {
                     selectedRegion = intent.getStringExtra(EXTRA_REGION).orEmpty()
                     stopping.set(false)
+                    verifiedTunnel.set(false)
                     startForeground(NOTIFICATION_ID, notification("Starting secure tunnel…"))
                     broadcast("CONNECTING", "Starting Psiphon")
                     executor.execute { startTunnel() }
@@ -147,10 +149,12 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
                     throw IllegalStateException("The tun2socks packet router did not start")
                 }
                 val exitIp = verifyRoutedInternet()
+                verifiedTunnel.set(true)
                 broadcast("CONNECTED", "Verified VPN exit IP: $exitIp")
                 updateNotification("Connected • exit IP $exitIp")
             } catch (e: Exception) {
                 Log.e("NexaVPN", "End-to-end VPN verification failed", e)
+                verifiedTunnel.set(false)
                 runCatching { tunnel?.stop() }
                 tunnel = null
                 vpnManager.vpnTeardown()
@@ -183,7 +187,11 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
     }
 
     override fun onConnectedServerRegion(region: String) {
-        broadcast("CONNECTED", "Connected through $region")
+        if (verifiedTunnel.get()) {
+            broadcast("CONNECTED", "Verified VPN route through $region")
+        } else {
+            broadcast("CONNECTING", "Psiphon server selected: $region; verifying traffic")
+        }
     }
 
     override fun onAvailableEgressRegions(regions: MutableList<String>) {
@@ -191,7 +199,8 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
     }
 
     override fun onBytesTransferred(sent: Long, received: Long) {
-        broadcast("CONNECTED", "↑ $sent B  ↓ $received B")
+        val state = if (verifiedTunnel.get()) "CONNECTED" else "CONNECTING"
+        broadcast(state, "↑ $sent B  ↓ $received B")
     }
 
     override fun onStartedWaitingForNetworkConnectivity() {
@@ -239,6 +248,7 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
 
     override fun onRevoke() {
         stopping.set(true)
+        verifiedTunnel.set(false)
         executor.execute {
             runCatching { tunnel?.stop() }
             tunnel = null
@@ -252,6 +262,7 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
 
     override fun onDestroy() {
         stopping.set(true)
+        verifiedTunnel.set(false)
         runCatching { vpnManager.vpnTeardown(); vpnManager.unregisterHostService() }
         executor.execute { runCatching { tunnel?.stop() }; tunnel = null }
         executor.shutdown()
