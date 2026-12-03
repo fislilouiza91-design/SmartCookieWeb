@@ -89,7 +89,6 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
             put("LocalHttpProxyPort", 0)
             put("LocalSocksProxyPort", 0)
             put("EmitBytesTransferred", true)
-            put("TunnelWholeDevice", false)
             put("EgressRegion", selectedRegion)
             put("DisableTimeouts", false)
         }.toString()
@@ -112,8 +111,9 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
     }
 
     override fun onConnected() {
-        broadcast("CONNECTED", "Psiphon tunnel established")
-        updateNotification("Psiphon tunnel connected")
+        vpnManager.routeThroughTunnel(tunnel?.localSocksProxyPort ?: 0)
+        broadcast("CONNECTED", "Psiphon VPN connected")
+        updateNotification("Psiphon VPN connected")
     }
 
     override fun onConnectedServerRegion(region: String) {
