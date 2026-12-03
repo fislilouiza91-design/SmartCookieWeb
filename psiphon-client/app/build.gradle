@@ -1,8 +1,21 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 
+def psiphonConfigValue = { String key ->
+    def value = project.findProperty("psiphon${key}")
+    if (value == null) {
+        def envKey = "PSIPHON_" + key.replaceAll(/([a-z])([A-Z])/, '$1_$2').toUpperCase()
+        value = System.getenv(envKey)
+    }
+    return value == null ? "" : value.toString()
+}
+def quotedBuildConfig = { String value ->
+    '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
+}
+
 android {
     namespace 'com.nexa.vpn'
     compileSdk 35
+    buildFeatures { buildConfig true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -14,6 +27,14 @@ android {
         targetSdk 35
         versionCode 1
         versionName '1.0.0'
+        buildConfigField 'String', 'PSIPHON_CLIENT_VERSION', quotedBuildConfig(psiphonConfigValue('ClientVersion'))
+        buildConfigField 'String', 'PSIPHON_PROPAGATION_CHANNEL_ID', quotedBuildConfig(psiphonConfigValue('PropagationChannelId'))
+        buildConfigField 'String', 'PSIPHON_SPONSOR_ID', quotedBuildConfig(psiphonConfigValue('SponsorId'))
+        buildConfigField 'String', 'PSIPHON_REMOTE_SERVER_LIST_URLS_JSON', quotedBuildConfig(psiphonConfigValue('RemoteServerListUrlsJson') ?: '[]')
+        buildConfigField 'String', 'PSIPHON_REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY', quotedBuildConfig(psiphonConfigValue('RemoteServerListSignaturePublicKey'))
+        buildConfigField 'String', 'PSIPHON_SERVER_ENTRY_SIGNATURE_PUBLIC_KEY', quotedBuildConfig(psiphonConfigValue('ServerEntrySignaturePublicKey'))
+        buildConfigField 'String', 'PSIPHON_SERVER_ENTRY_EXCHANGE_OBFUSCATION_KEY', quotedBuildConfig(psiphonConfigValue('ServerEntryExchangeObfuscationKey'))
+        buildConfigField 'String', 'PSIPHON_OBFUSCATED_SERVER_LIST_ROOT_URLS_JSON', quotedBuildConfig(psiphonConfigValue('ObfuscatedServerListRootUrlsJson') ?: '[]')
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         externalNativeBuild {
             ndkBuild {
