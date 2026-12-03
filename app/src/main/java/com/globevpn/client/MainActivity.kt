@@ -236,7 +236,7 @@ class MainActivity : Activity() {
             .setTitle("Choose VPN country")
             .setSingleChoiceItems(countries.toTypedArray(), current) { dialog, which ->
                 selectedCountry = countries[which]
-                countryButton.text = "CHOOSE COUNTRY  •  " + selectedCountry.uppercase(Locale.US) + "  ▾"
+                countryButton.text = "CHOOSE COUNTRY  •  " + selectedCountry.toUpperCase(Locale.US) + "  ▾"
                 if (selectedCountry != "All countries") {
                     selected = relays.filter { it.country == selectedCountry }
                         .sortedWith(compareByDescending<Relay> { it.speed }.thenBy { if (it.ping < 0) Long.MAX_VALUE else it.ping })
@@ -319,7 +319,7 @@ class MainActivity : Activity() {
                     relays.addAll(result)
                     val countries = result.map { it.country }.filter { it.isNotBlank() }.distinct().sorted()
                     if (selectedCountry != "All countries" && selectedCountry !in countries) selectedCountry = "All countries"
-                    countryButton.text = "CHOOSE COUNTRY  •  " + selectedCountry.uppercase(Locale.US) + "  ▾"
+                    countryButton.text = "CHOOSE COUNTRY  •  " + selectedCountry.toUpperCase(Locale.US) + "  ▾"
                     if (selected == null) selected = result.firstOrNull()
                     updateSelected()
                     loading.visibility = View.GONE
