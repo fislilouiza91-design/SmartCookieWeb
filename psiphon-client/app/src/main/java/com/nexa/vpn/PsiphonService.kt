@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.net.VpnService
 import android.content.Intent
 import android.os.Build
-import android.os.IBinder
 import android.util.Log
 import ca.psiphon.PsiphonTunnel
 import org.json.JSONObject
@@ -191,6 +190,4 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
         executor.shutdown()
         super.onDestroy()
     }
-
-    override fun onBind(intent: Intent?): IBinder? = null
 }
