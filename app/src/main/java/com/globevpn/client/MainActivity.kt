@@ -16,14 +16,11 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
-import android.widget.Spinner
 import android.widget.TextView
 import de.blinkt.openvpn.VpnProfile
 import de.blinkt.openvpn.core.ConfigParser
@@ -66,7 +63,7 @@ class MainActivity : Activity() {
     private lateinit var serverSummary: TextView
     private lateinit var speedSummary: TextView
     private lateinit var search: EditText
-    private lateinit var countrySpinner: Spinner
+    private lateinit var countryButton: Button
     private lateinit var serverList: LinearLayout
     private lateinit var loading: ProgressBar
     private lateinit var durationLabel: TextView
@@ -213,28 +210,47 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(s: Editable?) {}
             })
         }
-        countrySpinner = Spinner(this).apply {
-            background = rounded(Color.rgb(17, 34, 55), dp(12))
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    selectedCountry = parent?.getItemAtPosition(position)?.toString() ?: "All countries"
-                    if (selectedCountry != "All countries" && selected?.country != selectedCountry) {
-                        selected = relays.filter { it.country == selectedCountry }
-                            .sortedByDescending { it.speed }.firstOrNull()
-                        updateSelected()
-                    }
-                    renderServers()
-                }
-            }
+        countryButton = Button(this).apply {
+            text = "CHOOSE COUNTRY  •  ALL COUNTRIES  ▾"
+            textSize = 14f
+            isAllCaps = false
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(Color.WHITE)
+            setBackground(rounded(Color.rgb(17, 34, 55), dp(12)))
+            setOnClickListener { showCountryPicker() }
         }
-        root.addView(countrySpinner, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(10) })
+        root.addView(countryButton, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(10) })
         root.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(10) })
         loading = ProgressBar(this).apply { visibility = View.GONE }
         root.addView(loading)
         serverList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(serverList)
         setContentView(page)
+    }
+
+    private fun showCountryPicker() {
+        val countries = listOf("All countries") + relays.map { it.country }
+            .filter { it.isNotBlank() }.distinct().sorted()
+        val current = countries.indexOf(selectedCountry).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Choose VPN country")
+            .setSingleChoiceItems(countries.toTypedArray(), current) { dialog, which ->
+                selectedCountry = countries[which]
+                countryButton.text = "CHOOSE COUNTRY  •  " + selectedCountry.uppercase(Locale.US) + "  ▾"
+                if (selectedCountry != "All countries") {
+                    selected = relays.filter { it.country == selectedCountry }
+                        .sortedWith(compareByDescending<Relay> { it.speed }.thenBy { if (it.ping < 0) Long.MAX_VALUE else it.ping })
+                        .firstOrNull()
+                    updateSelected()
+                } else if (selected != null && relays.none { it.ip == selected?.ip }) {
+                    selected = relays.firstOrNull()
+                    updateSelected()
+                }
+                renderServers()
+                dialog.dismiss()
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
     }
 
     private fun renderServers() {
@@ -301,8 +317,9 @@ class MainActivity : Activity() {
                 main.post {
                     relays.clear()
                     relays.addAll(result)
-                    val countries = listOf("All countries") + result.map { it.country }.filter { it.isNotBlank() }.distinct().sorted()
-                    countrySpinner.adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, countries)
+                    val countries = result.map { it.country }.filter { it.isNotBlank() }.distinct().sorted()
+                    if (selectedCountry != "All countries" && selectedCountry !in countries) selectedCountry = "All countries"
+                    countryButton.text = "CHOOSE COUNTRY  •  " + selectedCountry.uppercase(Locale.US) + "  ▾"
                     if (selected == null) selected = result.firstOrNull()
                     updateSelected()
                     loading.visibility = View.GONE
