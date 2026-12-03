@@ -1,0 +1,41 @@
+name: GlobeVPN Android Build
+on:
+  push:
+    branches: [feature/globevpn-app]
+    paths:
+      - "globevpn/**"
+      - "settings.gradle"
+      - "build.gradle"
+      - "gradle/**"
+      - "gradlew"
+      - ".github/workflows/globevpn-build.yml"
+  pull_request:
+    paths:
+      - "globevpn/**"
+      - "settings.gradle"
+      - "build.gradle"
+      - "gradle/**"
+      - "gradlew"
+      - ".github/workflows/globevpn-build.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-globevpn:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+      - name: Build GlobeVPN debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :globevpn:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlobeVPN-Debug-APK
+          path: globevpn/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
