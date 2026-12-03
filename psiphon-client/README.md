@@ -20,10 +20,10 @@ The build accepts the network-issued values through Gradle properties or environ
 - `PSIPHON_CLIENT_VERSION`
 - `PSIPHON_PROPAGATION_CHANNEL_ID`
 - `PSIPHON_SPONSOR_ID`
-- `PSIPHON_REMOTE_SERVER_LIST_URLS_JSON` (JSON array of signed server-list URLs)
+- `PSIPHON_REMOTE_SERVER_LIST_URLS_JSON` (JSON array of Psiphon TransferURL objects; URLs must use the encoding and metadata issued by Psiphon)
 - `PSIPHON_REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY`
 - `PSIPHON_SERVER_ENTRY_SIGNATURE_PUBLIC_KEY`
-- `PSIPHON_SERVER_ENTRY_EXCHANGE_OBFUSCATION_KEY`
+- `PSIPHON_EXCHANGE_OBFUSCATION_KEY` (optional; for peer exchange)
 - `PSIPHON_OBFUSCATED_SERVER_LIST_ROOT_URLS_JSON` (JSON array; optional)
 
 These must be issued for an authorized Psiphon client/network deployment. Do not copy identifiers or signing keys from another app. Without them, the APK deliberately refuses to start a pretend connection.
