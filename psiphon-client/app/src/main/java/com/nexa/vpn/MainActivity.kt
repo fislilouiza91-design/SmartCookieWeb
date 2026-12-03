@@ -1,23 +1,32 @@
 package com.nexa.vpn
 
 import android.app.Activity
-import android.os.Bundle
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Build
+import android.os.Bundle
 import android.view.Gravity
-import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Toast
+import androidx.core.content.ContextCompat
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(7, 19, 33)
     private val panel = Color.rgb(15, 34, 51)
     private val cyan = Color.rgb(53, 198, 212)
     private lateinit var regionPicker: Spinner
+    private lateinit var statusText: TextView
+    private lateinit var detailText: TextView
+    private lateinit var connectButton: Button
+    private var connectedOrStarting = false
+
     private val regions = listOf(
         "Automatic" to "", "Algeria" to "DZ", "France" to "FR",
         "Germany" to "DE", "United Kingdom" to "GB", "United States" to "US",
@@ -27,11 +36,25 @@ class MainActivity : Activity() {
         "Brazil" to "BR", "Turkey" to "TR", "Poland" to "PL"
     )
 
+    private val stateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != PsiphonService.ACTION_STATE) return
+            val state = intent.getStringExtra(PsiphonService.EXTRA_STATE).orEmpty()
+            val detail = intent.getStringExtra(PsiphonService.EXTRA_DETAIL).orEmpty()
+            detailText.text = detail
+            when (state) {
+                "CONNECTED" -> setUiState(true, "Connected")
+                "CONNECTING", "WAITING" -> setUiState(true, if (state == "WAITING") "Waiting for network" else "Connecting…")
+                "DISCONNECTED" -> setUiState(false, "Not connected")
+                "ERROR" -> setUiState(false, "Connection failed")
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
-        window.decorView.systemUiVisibility = 0
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -52,31 +75,27 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setPadding(0, dp(14), 0, dp(22))
         })
-        val statusCard = card()
-        statusCard.orientation = LinearLayout.VERTICAL
-        statusCard.addView(TextView(this).apply {
-            text = "PRIVATE CONNECTION"
-            textSize = 11f
-            letterSpacing = .16f
-            setTextColor(cyan)
-        })
-        statusCard.addView(TextView(this).apply {
+
+        val statusCard = card().apply { orientation = LinearLayout.VERTICAL }
+        statusCard.addView(sectionLabel("PRIVATE CONNECTION"))
+        statusText = TextView(this).apply {
             text = "Not connected"
             textSize = 23f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(9), 0, dp(5))
-        })
-        statusCard.addView(TextView(this).apply {
+        }
+        statusCard.addView(statusText)
+        detailText = TextView(this).apply {
             text = "Psiphon network engine"
             textSize = 13f
             setTextColor(Color.LTGRAY)
-        })
+        }
+        statusCard.addView(detailText)
         root.addView(statusCard, marginParams(-1, -2, 0, 0, 0, 18))
 
         root.addView(sectionLabel("EXIT LOCATION"))
-        val countryCard = card()
-        countryCard.orientation = LinearLayout.VERTICAL
+        val countryCard = card().apply { orientation = LinearLayout.VERTICAL }
         countryCard.addView(TextView(this).apply {
             text = "Choose a country"
             textSize = 16f
@@ -91,8 +110,7 @@ class MainActivity : Activity() {
         root.addView(countryCard, marginParams(-1, -2, 0, 0, 0, 18))
 
         root.addView(sectionLabel("SERVER TYPE"))
-        val typeCard = card()
-        typeCard.orientation = LinearLayout.VERTICAL
+        val typeCard = card().apply { orientation = LinearLayout.VERTICAL }
         typeCard.addView(TextView(this).apply {
             text = "Psiphon network"
             textSize = 15f
@@ -100,34 +118,61 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
         })
         typeCard.addView(TextView(this).apply {
-            text = "Residential and Datacenter providers can be added when verified server sources are connected."
+            text = "Residential and Datacenter options require verified external providers and are not represented as active yet."
             textSize = 12f
             setTextColor(Color.LTGRAY)
             setPadding(0, dp(7), 0, 0)
         })
         root.addView(typeCard, marginParams(-1, -2, 0, 0, 0, 22))
 
-        val connect = Button(this).apply {
+        connectButton = Button(this).apply {
             text = "CONNECT"
             isAllCaps = false
             textSize = 16f
             setTextColor(bg)
             setBackgroundTintList(android.content.res.ColorStateList.valueOf(cyan))
-            setOnClickListener {
-                val region = regions[regionPicker.selectedItemPosition]
-                Toast.makeText(this@MainActivity,
-                    if (region.second.isEmpty()) "Automatic region selected" else "Selected: ${region.first}",
-                    Toast.LENGTH_SHORT).show()
-            }
+            setOnClickListener { toggleTunnel() }
         }
-        root.addView(connect, marginParams(-1, dp(56), 0, 0, 0, 12))
+        root.addView(connectButton, marginParams(-1, dp(56), 0, 0, 0, 12))
         root.addView(TextView(this).apply {
-            text = "Secure tunnel setup is the next integration step."
+            text = "Connection status is reported by the Psiphon engine."
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.GRAY)
         })
         setContentView(root)
+    }
+
+    private fun toggleTunnel() {
+        val intent = Intent(this, PsiphonService::class.java)
+        if (connectedOrStarting) {
+            intent.action = PsiphonService.ACTION_STOP
+        } else {
+            intent.action = PsiphonService.ACTION_START
+            intent.putExtra(PsiphonService.EXTRA_REGION, regions[regionPicker.selectedItemPosition].second)
+        }
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+        if (!connectedOrStarting) {
+            setUiState(true, "Starting…")
+            detailText.text = "Preparing secure connection"
+        }
+    }
+
+    private fun setUiState(active: Boolean, label: String) {
+        connectedOrStarting = active
+        statusText.text = label
+        connectButton.text = if (active) "DISCONNECT" else "CONNECT"
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ContextCompat.registerReceiver(this, stateReceiver,
+            IntentFilter(PsiphonService.ACTION_STATE), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    override fun onStop() {
+        runCatching { unregisterReceiver(stateReceiver) }
+        super.onStop()
     }
 
     private fun card() = LinearLayout(this).apply {
