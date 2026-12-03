@@ -113,6 +113,9 @@ jacoco {
 }
 
 dependencies {
+    // Integrated OpenVPN engine; runs through this app's own Android VpnService.
+    implementation project(':vpnLib')
+
 
     // support libraries
     implementation "androidx.palette:palette-ktx:1.0.0"

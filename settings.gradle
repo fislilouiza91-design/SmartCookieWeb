@@ -1,1 +1,4 @@
-include ':app'
+include ':app', ':vpnLib'
+
+// Keep the OpenVPN engine in a pinned source checkout and use a legacy-compatible build script.
+project(':vpnLib').buildFileName = '../vpnLib.gradle'
