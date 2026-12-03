@@ -93,18 +93,38 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
 
     override fun getPsiphonConfig(): String {
         val root = File(filesDir, "psiphon-data").apply { mkdirs() }
+        val imported = File(filesDir, "psiphon-config.json")
+        if (imported.exists()) {
+            val config = JSONObject(imported.readText())
+            val required = listOf("ClientVersion", "PropagationChannelId", "SponsorId",
+                "RemoteServerListSignaturePublicKey", "ServerEntrySignaturePublicKey")
+            val missing = required.filter { config.optString(it).isBlank() }
+            val urls = config.optJSONArray("RemoteServerListURLs")
+            if (missing.isNotEmpty() || urls == null || urls.length() == 0) {
+                val absent = missing + if (urls == null || urls.length() == 0) listOf("RemoteServerListURLs") else emptyList()
+                throw IllegalStateException("Imported Psiphon config is incomplete: " + absent.joinToString())
+            }
+            config.put("DataRootDirectory", root.absolutePath)
+            config.put("ClientPlatform", "Android")
+            config.put("EgressRegion", selectedRegion)
+            config.put("LocalHttpProxyPort", 0)
+            config.put("LocalSocksProxyPort", 0)
+            config.put("EmitBytesTransferred", true)
+            return config.toString()
+        }
         val required = mapOf(
             "ClientVersion" to BuildConfig.PSIPHON_CLIENT_VERSION,
             "PropagationChannelId" to BuildConfig.PSIPHON_PROPAGATION_CHANNEL_ID,
             "SponsorId" to BuildConfig.PSIPHON_SPONSOR_ID,
             "RemoteServerListSignaturePublicKey" to BuildConfig.PSIPHON_REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY,
-            "ServerEntrySignaturePublicKey" to BuildConfig.PSIPHON_SERVER_ENTRY_SIGNATURE_PUBLIC_KEY,
+            "ServerEntrySignaturePublicKey" to BuildConfig.PSIPHON_SERVER_ENTRY_SIGNATURE_PUBLIC_KEY
         )
         val missing = required.filterValues { it.isBlank() }.keys
         val serverListUrls = JSONArray(BuildConfig.PSIPHON_REMOTE_SERVER_LIST_URLS_JSON)
         if (missing.isNotEmpty() || serverListUrls.length() == 0) {
-            val missingLabels = missing + if (serverListUrls.length() == 0) setOf("RemoteServerListUrls") else emptySet()
-            throw IllegalStateException("Psiphon provisioning is incomplete: " + missingLabels.joinToString())
+            val absent = missing + if (serverListUrls.length() == 0) setOf("RemoteServerListURLs") else emptySet()
+            throw IllegalStateException("Psiphon provisioning is incomplete: " + absent.joinToString() +
+                ". Import the official configuration supplied for your Psiphon client.")
         }
         return JSONObject().apply {
             put("DataRootDirectory", root.absolutePath)
