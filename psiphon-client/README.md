@@ -20,3 +20,6 @@ Psiphon provides egress-region selection; it does not expose a guaranteed invent
 ## Licensing
 
 The Psiphon-derived Android tunnel/native components are GPL-3.0. See `PSIPHON-LICENSE.txt` and the upstream repository. Distribution of a derived binary requires compliance with the license, including corresponding source obligations.
+
+
+CI status: debug APK compilation is validated by the repository GitHub Actions workflow; successful output is attached as a workflow artifact when the build completes.
