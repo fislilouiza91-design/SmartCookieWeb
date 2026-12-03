@@ -97,7 +97,6 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
             "SponsorId" to BuildConfig.PSIPHON_SPONSOR_ID,
             "RemoteServerListSignaturePublicKey" to BuildConfig.PSIPHON_REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY,
             "ServerEntrySignaturePublicKey" to BuildConfig.PSIPHON_SERVER_ENTRY_SIGNATURE_PUBLIC_KEY,
-            "ServerEntryExchangeObfuscationKey" to BuildConfig.PSIPHON_SERVER_ENTRY_EXCHANGE_OBFUSCATION_KEY
         )
         val missing = required.filterValues { it.isBlank() }.keys
         val serverListUrls = JSONArray(BuildConfig.PSIPHON_REMOTE_SERVER_LIST_URLS_JSON)
@@ -108,12 +107,13 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
         return JSONObject().apply {
             put("DataRootDirectory", root.absolutePath)
             put("ClientVersion", BuildConfig.PSIPHON_CLIENT_VERSION)
+            put("ClientPlatform", "Android")
             put("PropagationChannelId", BuildConfig.PSIPHON_PROPAGATION_CHANNEL_ID)
             put("SponsorId", BuildConfig.PSIPHON_SPONSOR_ID)
             put("RemoteServerListURLs", serverListUrls)
             put("RemoteServerListSignaturePublicKey", BuildConfig.PSIPHON_REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY)
             put("ServerEntrySignaturePublicKey", BuildConfig.PSIPHON_SERVER_ENTRY_SIGNATURE_PUBLIC_KEY)
-            put("ServerEntryExchangeObfuscationKey", BuildConfig.PSIPHON_SERVER_ENTRY_EXCHANGE_OBFUSCATION_KEY)
+            if (BuildConfig.PSIPHON_EXCHANGE_OBFUSCATION_KEY.isNotBlank()) put("ExchangeObfuscationKey", BuildConfig.PSIPHON_EXCHANGE_OBFUSCATION_KEY)
             put("ObfuscatedServerListRootURLs", JSONArray(BuildConfig.PSIPHON_OBFUSCATED_SERVER_LIST_ROOT_URLS_JSON))
             put("LocalHttpProxyPort", 0)
             put("LocalSocksProxyPort", 0)
@@ -167,7 +167,7 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
     }
 
     private fun verifyRoutedInternet(): String {
-        val connection = (URL("https://api.ipify.org").openConnection() as HttpsURLConnection).apply {
+        val connection = (URL("https://api4.ipify.org").openConnection() as HttpsURLConnection).apply {
             connectTimeout = 15000
             readTimeout = 15000
             requestMethod = "GET"
@@ -175,8 +175,7 @@ class PsiphonService : VpnService(), PsiphonTunnel.HostService, VpnManager.VpnSe
         }
         try {
             val ip = connection.inputStream.bufferedReader().use { it.readText().trim() }
-            val validIp = ip.matches(Regex("^[0-9a-fA-F:.]{3,45}$")) &&
-                (ip.contains('.') || ip.contains(':'))
+            val validIp = ip.matches(Regex("^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$"))
             if (connection.responseCode != 200 || !validIp) {
                 throw IllegalStateException("VPN route did not return a valid public IP")
             }
