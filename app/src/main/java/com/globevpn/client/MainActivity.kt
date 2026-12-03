@@ -380,7 +380,7 @@ class MainActivity : Activity() {
             ProfileManager.setTemporaryProfile(this, profile)
             selected = relay
             updateSelected()
-            VPNLaunchHelper.startOpenVpn(profile, this, null, true)
+            VPNLaunchHelper.startOpenVpn(profile, this)
             statusLabel.text = "CONNECTING"
             statusDetail.text = "Starting encrypted OpenVPN tunnel…"
             connectButton.text = "CONNECTING…"
