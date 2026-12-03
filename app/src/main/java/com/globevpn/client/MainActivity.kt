@@ -219,6 +219,11 @@ class MainActivity : Activity() {
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                     selectedCountry = parent?.getItemAtPosition(position)?.toString() ?: "All countries"
+                    if (selectedCountry != "All countries" && selected?.country != selectedCountry) {
+                        selected = relays.filter { it.country == selectedCountry }
+                            .sortedByDescending { it.speed }.firstOrNull()
+                        updateSelected()
+                    }
                     renderServers()
                 }
             }
